@@ -37,6 +37,7 @@ class TargetResult(BaseModel):
     checks: list[CheckResult] = Field(default_factory=list)
     files: dict[str, str] = Field(default_factory=dict)
     """format (svg, png, jpeg) -> path under the data directory."""
+    engine: str = ""
     rows: int = 0
     solver_ms: float = 0
 
@@ -44,16 +45,20 @@ class TargetResult(BaseModel):
 class FigureResult(BaseModel):
     id: str
     title: str
+    kind: str
+    """sequence, structure or diagram."""
     source: str
     """Where the textbook prints it, for a person: book and page."""
     stage: StageId
     ok: bool
+    spec: dict = Field(default_factory=dict)
+    """The scene spec it was drawn from."""
     textbook: str | None = None
     """The textbook's own figure, cropped from the PDF (path under the data directory)."""
     production: str | None = None
     """Production's picture of the same figure, once exported."""
-    results: dict[str, dict[str, TargetResult]] = Field(default_factory=dict)
-    """engine (grid, penrose) -> screen (web, device) -> result."""
+    results: dict[str, TargetResult] = Field(default_factory=dict)
+    """screen (web, device) -> result."""
 
 
 class Run(BaseModel):
@@ -65,7 +70,7 @@ class Run(BaseModel):
     finished: bool = False
     counts: Counts = Field(default_factory=Counts)
     by_hand: list[StageId] = Field(default_factory=list)
-    """Stages a person did instead of the pipeline (the spike's hand-written specs)."""
+    """Stages a person did instead of the pipeline (hand-written example specs)."""
     figures: list[FigureResult] = Field(default_factory=list)
 
 

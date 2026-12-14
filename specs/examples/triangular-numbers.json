@@ -1,0 +1,61 @@
+{
+  "version": "scene-spec/1",
+  "id": "triangular-numbers",
+  "title": "Triangular numbers",
+  "figure": {
+    "kind": "sequence",
+    "items": [
+      {
+        "shape": {
+          "kind": "triangular_dots",
+          "rows": 1,
+          "colour": "bad"
+        },
+        "label": "1"
+      },
+      {
+        "shape": {
+          "kind": "triangular_dots",
+          "rows": 2,
+          "colour": "bad"
+        },
+        "label": "3"
+      },
+      {
+        "shape": {
+          "kind": "triangular_dots",
+          "rows": 3,
+          "colour": "bad"
+        },
+        "label": "6"
+      },
+      {
+        "shape": {
+          "kind": "triangular_dots",
+          "rows": 4,
+          "colour": "bad"
+        },
+        "label": "10"
+      },
+      {
+        "shape": {
+          "kind": "triangular_dots",
+          "rows": 5,
+          "colour": "bad"
+        },
+        "label": "15"
+      }
+    ]
+  },
+  "source": {
+    "book": "NCERT Ganita Prakash, Grade 6, Chapter 1 (Patterns in Mathematics), Reprint 2026-27",
+    "pdf": "Maths.pdf",
+    "pdf_page": 4,
+    "crop": [
+      0.19,
+      0.47,
+      0.88,
+      0.57
+    ]
+  }
+}

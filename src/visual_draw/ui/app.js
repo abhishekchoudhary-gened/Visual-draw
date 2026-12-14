@@ -59,23 +59,24 @@ function cellResult(result, screen) {
   const checks = el('ul', { class: 'checks' },
     ...result.checks.map((c) => el('li', { class: c.ok ? 'pass' : 'fail', title: c.detail }, c.name)));
   const meta = el('div', { class: 'meta' },
-    `${result.rows} row${result.rows === 1 ? '' : 's'} · layout ${result.solver_ms} ms` +
-    (result.files.jpeg ? ' · baseline JPEG' : ''));
+    `${result.engine}${result.rows ? ` · ${result.rows} row${result.rows === 1 ? '' : 's'}` : ''}` +
+    (result.solver_ms ? ` · solver ${result.solver_ms} ms` : '') + (result.files.jpeg ? ' · baseline JPEG' : ''));
   return el('div', { class: 'cell' }, img ?? el('div', { class: 'none' }, result.problems.join(', ')), checks, meta);
 }
 
 function drawVisuals(run) {
-  const engine = $('#engine-picker').value;
   const figures = run?.figures ?? [];
   $('#visuals-empty').hidden = figures.length > 0;
   $('#visuals-run').textContent = run ? `${run.chapter} · ${figures.length} figures` : '';
   $('#figures').replaceChildren(
     ...figures.map((f) => {
-      const by = f.results[engine] ?? {};
+      const by = f.results;
       const ok = by.web?.ok && by.device?.ok;
       return el('article', { class: 'figure' },
-        el('h3', {}, f.title, el('span', { class: `verdict ${ok ? 'ok' : 'bad'}` }, ok ? '✓ passes on both screens' : '✗ fails a check')),
+        el('h3', {}, f.title, el('span', { class: 'kind' }, f.kind),
+          el('span', { class: `verdict ${ok ? 'ok' : 'bad'}` }, ok ? '✓ passes on both screens' : '✗ fails a check')),
         el('div', { class: 'source' }, f.source),
+        el('details', { class: 'spec' }, el('summary', {}, 'scene spec'), el('pre', {}, JSON.stringify(f.spec, null, 2))),
         el('div', { class: 'compare' },
           el('div', { class: 'cell' }, cellImage(f.textbook, 'textbook figure') ?? el('div', { class: 'none' }, 'no crop')),
           el('div', { class: 'cell' }, cellImage(f.production, 'production picture') ?? el('div', { class: 'none' }, 'not exported yet (Stage 6)')),
@@ -106,7 +107,6 @@ function drawRuns(runs, stages) {
     drawCounts(run.counts);
     drawFlow(stages, run);
     drawVisuals(run);
-    $('#engine-picker').onchange = () => drawVisuals(run);
   };
   picker.onchange = show;
   show();

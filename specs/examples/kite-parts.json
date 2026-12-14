@@ -1,0 +1,251 @@
+{
+  "version": "scene-spec/1",
+  "id": "kite-parts",
+  "title": "Parts of a kite",
+  "figure": {
+    "kind": "diagram",
+    "parts": [
+      {
+        "id": "cover",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0.9,
+              0.75
+            ],
+            [
+              0,
+              2.25
+            ],
+            [
+              -0.9,
+              0.75
+            ]
+          ]
+        },
+        "fill": "highlight"
+      },
+      {
+        "id": "spine",
+        "shape": {
+          "kind": "path",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              2.25
+            ]
+          ]
+        }
+      },
+      {
+        "id": "bow",
+        "shape": {
+          "kind": "path",
+          "points": [
+            [
+              -0.9,
+              0.75
+            ],
+            [
+              0,
+              0.55
+            ],
+            [
+              0.9,
+              0.75
+            ]
+          ],
+          "smooth": true
+        }
+      },
+      {
+        "id": "tail",
+        "shape": {
+          "kind": "path",
+          "points": [
+            [
+              0,
+              2.25
+            ],
+            [
+              -0.12,
+              2.7
+            ],
+            [
+              0.05,
+              3.1
+            ],
+            [
+              -0.15,
+              3.5
+            ],
+            [
+              -0.32,
+              3.8
+            ]
+          ],
+          "smooth": true
+        },
+        "stroke": "bad"
+      },
+      {
+        "id": "tail2",
+        "shape": {
+          "kind": "path",
+          "points": [
+            [
+              0,
+              2.25
+            ],
+            [
+              0.1,
+              2.7
+            ],
+            [
+              -0.04,
+              3.1
+            ],
+            [
+              0.06,
+              3.5
+            ],
+            [
+              -0.08,
+              3.85
+            ]
+          ],
+          "smooth": true
+        },
+        "stroke": "bad"
+      },
+      {
+        "id": "line",
+        "shape": {
+          "kind": "path",
+          "points": [
+            [
+              0.42,
+              1.2
+            ],
+            [
+              0.85,
+              1.65
+            ],
+            [
+              0.98,
+              2.4
+            ],
+            [
+              1.02,
+              3.08
+            ]
+          ],
+          "smooth": true
+        },
+        "weight": "thin"
+      },
+      {
+        "id": "reel",
+        "shape": {
+          "kind": "rect",
+          "corner": [
+            0.78,
+            3.08
+          ],
+          "size": [
+            0.6,
+            0.38
+          ]
+        },
+        "fill": "b"
+      },
+      {
+        "id": "stick",
+        "shape": {
+          "kind": "path",
+          "points": [
+            [
+              0.6,
+              3.27
+            ],
+            [
+              1.56,
+              3.27
+            ]
+          ]
+        },
+        "stroke": "a"
+      }
+    ],
+    "callouts": [
+      {
+        "text": "Nose",
+        "part": "cover",
+        "at": [
+          0,
+          0
+        ]
+      },
+      {
+        "text": "Spine",
+        "part": "spine",
+        "at": [
+          0,
+          0.4
+        ]
+      },
+      {
+        "text": "Cover",
+        "part": "cover",
+        "at": [
+          -0.45,
+          0.95
+        ]
+      },
+      {
+        "text": "Kite line",
+        "part": "line",
+        "at": [
+          0.96,
+          2.2
+        ]
+      },
+      {
+        "text": "Tail",
+        "part": "tail",
+        "at": [
+          0.0,
+          3.1
+        ]
+      },
+      {
+        "text": "Reel",
+        "part": "reel",
+        "at": [
+          1.08,
+          3.46
+        ]
+      }
+    ]
+  },
+  "source": {
+    "book": "NCERT Poorvi, Grade 6, Unit 5 (Culture and Tradition), Reprint 2026-27",
+    "pdf": "English.pdf",
+    "pdf_page": 16,
+    "crop": [
+      0.15,
+      0.2,
+      0.86,
+      0.6
+    ]
+  }
+}

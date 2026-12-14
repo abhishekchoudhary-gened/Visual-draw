@@ -37,6 +37,14 @@ class Font(_Frozen):
         return THEME_DIR / getattr(self, weight)
 
 
+class Crayon(_Frozen):
+    """The hand-drawn look (rough.js) on one target. A small screen gets less wobble and solid fills."""
+
+    roughness: float = Field(ge=0, le=3)
+    fill_style: Literal["hachure", "solid", "zigzag", "cross-hatch"]
+    hachure_gap: float = Field(gt=0)
+
+
 class Target(_Frozen):
     """One screen a picture is made for. Sizes are in the final image's pixels."""
 
@@ -47,9 +55,13 @@ class Target(_Frozen):
     text_px: dict[TextRole, float]
     stroke_px: dict[StrokeRole, float]
     min_text_px: float = Field(gt=0)
+    """The smallest text's line box, as production measures it. Loose: Kalam's line box is ~1.6x its font size."""
+    min_font_px: float = Field(gt=0)
+    """The smallest font size allowed: the stricter rule, so text shrunk to fit a screen cannot slip through."""
     align: int = 1
     """The image's sides are whole multiples of this (the device's hardware JPEG decoder needs 16 px blocks)."""
     jpeg_quality: int | None = None
+    crayon: Crayon
 
     @model_validator(mode="after")
     def _consistent(self) -> Target:
@@ -57,7 +69,7 @@ class Target(_Frozen):
             raise ValueError(f"{self.width}x{self.height} is not whole {self.align} px blocks")
         if set(self.text_px) != set(TextRole.__args__) or set(self.stroke_px) != set(StrokeRole.__args__):
             raise ValueError("every text and stroke role needs a size")
-        if min(self.text_px.values()) < self.min_text_px:
+        if min(self.text_px.values()) < max(self.min_text_px, self.min_font_px):
             raise ValueError("a text role is smaller than the target's smallest readable text")
         if ("jpeg" in self.formats) != (self.jpeg_quality is not None):
             raise ValueError("jpeg_quality is set exactly when the target makes a JPEG")

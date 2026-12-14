@@ -1,21 +1,34 @@
-"""The Stage 1 scene spec: what a figure shows, never where or how big.
+"""Scene spec v1: what a figure shows, never where it goes on a screen, how big it is or which font or colour it uses.
 
-Deliberately small: a figure is a title, an optional caption, and a row of items, each one shape with a label under it.
-It covers the five spike figures; Stage 2 replaces it with the general schema. A spec names colour *roles*, never a
-colour, and has no sizes, positions or fonts.
+A figure is one of three kinds, each laid out by its own engine:
+
+- ``sequence``: items in reading order, each a shape from the library with a label under it (code layout).
+- ``structure``: boxes joined by arrows, such as a flowchart or a tree (ELK layout).
+- ``diagram``: a drawing made of parts, with labels pointing at them (the parts are drawn as given, Penrose places the
+  labels).
+
+A spec names colour *roles* (``a``, ``highlight``…), never a colour. A diagram's part geometry is in its own abstract
+units (the shape of a kite is content); where it lands on a screen and how big, and where every label goes, are
+decided by layout. Unknown fields are refused, so a spec cannot sneak in a position or a size.
 """
 
 from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+SPEC_VERSION = "scene-spec/1"
 
 ColourRole = Literal["ink", "dim", "a", "b", "c", "d", "highlight", "good", "bad"]
+Point = tuple[float, float]
 
 
 class _Spec(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+# ---------- the sequence kind: a shape library of mathematical structures ----------
 
 
 class Polygon(_Spec):
@@ -60,28 +73,141 @@ class Hypercube(_Spec):
     """The second copy's colour."""
 
 
-Shape = Annotated[Polygon | CompleteGraph | TriangularDots | OddSquare | Hypercube, Field(discriminator="kind")]
+LibraryShape = Annotated[
+    Polygon | CompleteGraph | TriangularDots | OddSquare | Hypercube, Field(discriminator="kind")
+]
 
 
 class Item(_Spec):
-    shape: Shape
+    shape: LibraryShape
     label: str | None = Field(default=None, max_length=40)
+
+
+class Sequence(_Spec):
+    kind: Literal["sequence"] = "sequence"
+    items: tuple[Item, ...] = Field(min_length=1, max_length=12)
+    same_scale: bool = True
+    """One common scale, so a bigger shape looks bigger (a growing sequence). False: each fills its slot."""
+
+
+# ---------- the structure kind: boxes and arrows ----------
+
+
+class Node(_Spec):
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    text: str = Field(min_length=1, max_length=80)
+    shape: Literal["box", "circle"] = "box"
+    colour: ColourRole = "c"
+    """The fill's role (drawn light)."""
+
+
+class Edge(_Spec):
+    source: str
+    target: str
+    label: str | None = Field(default=None, max_length=20)
+
+
+class Structure(_Spec):
+    kind: Literal["structure"] = "structure"
+    nodes: tuple[Node, ...] = Field(min_length=2, max_length=20)
+    edges: tuple[Edge, ...] = Field(min_length=1, max_length=30)
+    flow: Literal["down", "right"] = "down"
+    """The direction the textbook reads it in. A layout may turn it to fit a screen."""
+
+    @model_validator(mode="after")
+    def _edges_join_nodes(self) -> Structure:
+        ids = [n.id for n in self.nodes]
+        if len(set(ids)) != len(ids):
+            raise ValueError("node ids repeat")
+        dangling = [e for e in self.edges if e.source not in ids or e.target not in ids]
+        if dangling:
+            raise ValueError(f"edges to nodes that do not exist: {dangling}")
+        return self
+
+
+# ---------- the diagram kind: parts drawn as given, labels placed by layout ----------
+
+
+class PolygonPart(_Spec):
+    kind: Literal["polygon"] = "polygon"
+    points: tuple[Point, ...] = Field(min_length=3, max_length=40)
+
+
+class PathPart(_Spec):
+    """An open line through the points; ``smooth`` draws a curve through them."""
+
+    kind: Literal["path"] = "path"
+    points: tuple[Point, ...] = Field(min_length=2, max_length=40)
+    smooth: bool = False
+
+
+class CirclePart(_Spec):
+    kind: Literal["circle"] = "circle"
+    centre: Point
+    r: float = Field(gt=0)
+
+
+class RectPart(_Spec):
+    kind: Literal["rect"] = "rect"
+    corner: Point
+    """Top-left, in the diagram's units (y grows down)."""
+    size: tuple[Annotated[float, Field(gt=0)], Annotated[float, Field(gt=0)]]
+
+
+PartShape = Annotated[PolygonPart | PathPart | CirclePart | RectPart, Field(discriminator="kind")]
+
+
+class Part(_Spec):
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    shape: PartShape
+    stroke: ColourRole = "ink"
+    fill: ColourRole | None = None
+    weight: Literal["thin", "normal"] = "normal"
+
+
+class Callout(_Spec):
+    """A label with an arrow pointing at ``at`` (a point in the diagram's units, on or inside the ``part``)."""
+
+    text: str = Field(min_length=1, max_length=30)
+    part: str
+    at: Point
+
+
+class Diagram(_Spec):
+    kind: Literal["diagram"] = "diagram"
+    parts: tuple[Part, ...] = Field(min_length=1, max_length=40)
+    callouts: tuple[Callout, ...] = Field(default=(), max_length=12)
+
+    @model_validator(mode="after")
+    def _callouts_name_parts(self) -> Diagram:
+        ids = {p.id for p in self.parts}
+        unknown = [c.part for c in self.callouts if c.part not in ids]
+        if unknown:
+            raise ValueError(f"callouts point at parts that do not exist: {unknown}")
+        return self
+
+
+Figure = Annotated[Sequence | Structure | Diagram, Field(discriminator="kind")]
+
+
+# ---------- the spec ----------
 
 
 class Source(_Spec):
     """Where the textbook prints the figure: a PDF page (1-based) and the figure's box as fractions of the page."""
 
     book: str
+    pdf: str
+    """The PDF's file name (the file itself never enters the repo)."""
     pdf_page: int = Field(ge=1)
     crop: tuple[float, float, float, float]
     """left, top, right, bottom, each 0–1."""
 
 
-class FigureSpec(_Spec):
+class SceneSpec(_Spec):
+    version: Literal["scene-spec/1"] = SPEC_VERSION
     id: str = Field(pattern=r"^[a-z0-9-]+$")
     title: str = Field(max_length=60)
     caption: str | None = Field(default=None, max_length=90)
-    items: tuple[Item, ...] = Field(min_length=1, max_length=12)
-    same_scale: bool = True
-    """Items drawn at one common scale, so a bigger shape looks bigger (a growing sequence). False: each fills its slot."""
+    figure: Figure
     source: Source

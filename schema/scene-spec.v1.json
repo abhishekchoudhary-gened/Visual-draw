@@ -1,0 +1,868 @@
+{
+  "$defs": {
+    "Callout": {
+      "additionalProperties": false,
+      "description": "A label with an arrow pointing at ``at`` (a point in the diagram's units, on or inside the ``part``).",
+      "properties": {
+        "text": {
+          "maxLength": 30,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "part": {
+          "title": "Part",
+          "type": "string"
+        },
+        "at": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "part",
+        "at"
+      ],
+      "title": "Callout",
+      "type": "object"
+    },
+    "CirclePart": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "circle",
+          "default": "circle",
+          "title": "Kind",
+          "type": "string"
+        },
+        "centre": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Centre",
+          "type": "array"
+        },
+        "r": {
+          "exclusiveMinimum": 0,
+          "title": "R",
+          "type": "number"
+        }
+      },
+      "required": [
+        "centre",
+        "r"
+      ],
+      "title": "CirclePart",
+      "type": "object"
+    },
+    "CompleteGraph": {
+      "additionalProperties": false,
+      "description": "``n`` points, every pair joined by a line.",
+      "properties": {
+        "kind": {
+          "const": "complete_graph",
+          "default": "complete_graph",
+          "title": "Kind",
+          "type": "string"
+        },
+        "n": {
+          "maximum": 8,
+          "minimum": 2,
+          "title": "N",
+          "type": "integer"
+        },
+        "colour": {
+          "default": "bad",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "n"
+      ],
+      "title": "CompleteGraph",
+      "type": "object"
+    },
+    "Diagram": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "diagram",
+          "default": "diagram",
+          "title": "Kind",
+          "type": "string"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/Part"
+          },
+          "maxItems": 40,
+          "minItems": 1,
+          "title": "Parts",
+          "type": "array"
+        },
+        "callouts": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Callout"
+          },
+          "maxItems": 12,
+          "title": "Callouts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "parts"
+      ],
+      "title": "Diagram",
+      "type": "object"
+    },
+    "Edge": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "Edge",
+      "type": "object"
+    },
+    "Hypercube": {
+      "additionalProperties": false,
+      "description": "A point (0), segment (1), square (2), cube (3) or 4-D cube (4), each made of two copies of the one before.",
+      "properties": {
+        "kind": {
+          "const": "hypercube",
+          "default": "hypercube",
+          "title": "Kind",
+          "type": "string"
+        },
+        "dim": {
+          "maximum": 4,
+          "minimum": 0,
+          "title": "Dim",
+          "type": "integer"
+        },
+        "colour": {
+          "default": "ink",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Colour",
+          "type": "string"
+        },
+        "copy_colour": {
+          "default": "b",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Copy Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dim"
+      ],
+      "title": "Hypercube",
+      "type": "object"
+    },
+    "Item": {
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "discriminator": {
+            "mapping": {
+              "complete_graph": "#/$defs/CompleteGraph",
+              "hypercube": "#/$defs/Hypercube",
+              "odd_square": "#/$defs/OddSquare",
+              "polygon": "#/$defs/Polygon",
+              "triangular_dots": "#/$defs/TriangularDots"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Polygon"
+            },
+            {
+              "$ref": "#/$defs/CompleteGraph"
+            },
+            {
+              "$ref": "#/$defs/TriangularDots"
+            },
+            {
+              "$ref": "#/$defs/OddSquare"
+            },
+            {
+              "$ref": "#/$defs/Hypercube"
+            }
+          ],
+          "title": "Shape"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        }
+      },
+      "required": [
+        "shape"
+      ],
+      "title": "Item",
+      "type": "object"
+    },
+    "Node": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9_]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "shape": {
+          "default": "box",
+          "enum": [
+            "box",
+            "circle"
+          ],
+          "title": "Shape",
+          "type": "string"
+        },
+        "colour": {
+          "default": "c",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "Node",
+      "type": "object"
+    },
+    "OddSquare": {
+      "additionalProperties": false,
+      "description": "An ``n``\u00d7``n`` square of dots, split by L-shaped lines into 1, 3, 5\u2026 dots.",
+      "properties": {
+        "kind": {
+          "const": "odd_square",
+          "default": "odd_square",
+          "title": "Kind",
+          "type": "string"
+        },
+        "n": {
+          "maximum": 10,
+          "minimum": 1,
+          "title": "N",
+          "type": "integer"
+        },
+        "colour": {
+          "default": "ink",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Colour",
+          "type": "string"
+        },
+        "lines": {
+          "default": "bad",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Lines",
+          "type": "string"
+        }
+      },
+      "required": [
+        "n"
+      ],
+      "title": "OddSquare",
+      "type": "object"
+    },
+    "Part": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9_]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "shape": {
+          "discriminator": {
+            "mapping": {
+              "circle": "#/$defs/CirclePart",
+              "path": "#/$defs/PathPart",
+              "polygon": "#/$defs/PolygonPart",
+              "rect": "#/$defs/RectPart"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/PolygonPart"
+            },
+            {
+              "$ref": "#/$defs/PathPart"
+            },
+            {
+              "$ref": "#/$defs/CirclePart"
+            },
+            {
+              "$ref": "#/$defs/RectPart"
+            }
+          ],
+          "title": "Shape"
+        },
+        "stroke": {
+          "default": "ink",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Stroke",
+          "type": "string"
+        },
+        "fill": {
+          "anyOf": [
+            {
+              "enum": [
+                "ink",
+                "dim",
+                "a",
+                "b",
+                "c",
+                "d",
+                "highlight",
+                "good",
+                "bad"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fill"
+        },
+        "weight": {
+          "default": "normal",
+          "enum": [
+            "thin",
+            "normal"
+          ],
+          "title": "Weight",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "shape"
+      ],
+      "title": "Part",
+      "type": "object"
+    },
+    "PathPart": {
+      "additionalProperties": false,
+      "description": "An open line through the points; ``smooth`` draws a curve through them.",
+      "properties": {
+        "kind": {
+          "const": "path",
+          "default": "path",
+          "title": "Kind",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 40,
+          "minItems": 2,
+          "title": "Points",
+          "type": "array"
+        },
+        "smooth": {
+          "default": false,
+          "title": "Smooth",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "title": "PathPart",
+      "type": "object"
+    },
+    "Polygon": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "polygon",
+          "default": "polygon",
+          "title": "Kind",
+          "type": "string"
+        },
+        "sides": {
+          "maximum": 12,
+          "minimum": 3,
+          "title": "Sides",
+          "type": "integer"
+        },
+        "colour": {
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sides",
+        "colour"
+      ],
+      "title": "Polygon",
+      "type": "object"
+    },
+    "PolygonPart": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "polygon",
+          "default": "polygon",
+          "title": "Kind",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 40,
+          "minItems": 3,
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "title": "PolygonPart",
+      "type": "object"
+    },
+    "RectPart": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "rect",
+          "default": "rect",
+          "title": "Kind",
+          "type": "string"
+        },
+        "corner": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Corner",
+          "type": "array"
+        },
+        "size": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Size",
+          "type": "array"
+        }
+      },
+      "required": [
+        "corner",
+        "size"
+      ],
+      "title": "RectPart",
+      "type": "object"
+    },
+    "Sequence": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "sequence",
+          "default": "sequence",
+          "title": "Kind",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "same_scale": {
+          "default": true,
+          "title": "Same Scale",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Sequence",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "description": "Where the textbook prints the figure: a PDF page (1-based) and the figure's box as fractions of the page.",
+      "properties": {
+        "book": {
+          "title": "Book",
+          "type": "string"
+        },
+        "pdf": {
+          "title": "Pdf",
+          "type": "string"
+        },
+        "pdf_page": {
+          "minimum": 1,
+          "title": "Pdf Page",
+          "type": "integer"
+        },
+        "crop": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Crop",
+          "type": "array"
+        }
+      },
+      "required": [
+        "book",
+        "pdf",
+        "pdf_page",
+        "crop"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "Structure": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "structure",
+          "default": "structure",
+          "title": "Kind",
+          "type": "string"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "maxItems": 20,
+          "minItems": 2,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/Edge"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Edges",
+          "type": "array"
+        },
+        "flow": {
+          "default": "down",
+          "enum": [
+            "down",
+            "right"
+          ],
+          "title": "Flow",
+          "type": "string"
+        }
+      },
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "title": "Structure",
+      "type": "object"
+    },
+    "TriangularDots": {
+      "additionalProperties": false,
+      "description": "Dots stacked in a triangle: 1 on top, ``rows`` at the bottom.",
+      "properties": {
+        "kind": {
+          "const": "triangular_dots",
+          "default": "triangular_dots",
+          "title": "Kind",
+          "type": "string"
+        },
+        "rows": {
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Rows",
+          "type": "integer"
+        },
+        "colour": {
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows",
+        "colour"
+      ],
+      "title": "TriangularDots",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "scene-spec/1",
+      "default": "scene-spec/1",
+      "title": "Version",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^[a-z0-9-]+$",
+      "title": "Id",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 60,
+      "title": "Title",
+      "type": "string"
+    },
+    "caption": {
+      "anyOf": [
+        {
+          "maxLength": 90,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Caption"
+    },
+    "figure": {
+      "discriminator": {
+        "mapping": {
+          "diagram": "#/$defs/Diagram",
+          "sequence": "#/$defs/Sequence",
+          "structure": "#/$defs/Structure"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Sequence"
+        },
+        {
+          "$ref": "#/$defs/Structure"
+        },
+        {
+          "$ref": "#/$defs/Diagram"
+        }
+      ],
+      "title": "Figure"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "figure",
+    "source"
+  ],
+  "title": "SceneSpec",
+  "type": "object"
+}

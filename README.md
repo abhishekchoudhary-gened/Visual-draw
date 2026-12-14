@@ -15,10 +15,11 @@ Needs [uv](https://docs.astral.sh/uv/), Python 3.13 and Node 22. Once:
 cd layout && npm ci && cd ..
 ```
 
-Draw the Stage 1 spike figures (the PDF stays where it is; nothing from it is copied into git):
+Draw the example specs (`specs/examples`, real textbook figures). Each spec names its PDF; give the folder that holds
+them. The PDFs stay where they are; nothing from them is copied into git:
 
 ```bash
-uv run vd spike --pdf ~/Desktop/backend/.data/sources/Maths.pdf
+uv run vd examples --pdf-dir ~/Desktop/backend/.data/sources
 ```
 
 Start the app, then open http://127.0.0.1:8765:
@@ -38,8 +39,10 @@ with no browser: the same spec always gives the same pixels.
 
 | Step | Tool |
 |---|---|
+| Spec | Scene spec v1 (`src/visual_draw/draw/spec.py`; JSON Schema in `schema/`, refreshed by `uv run vd schema`) |
 | Measure text | HarfBuzz (`uharfbuzz`) with the theme's font file |
-| Layout | Code (grid / flow); Penrose (`layout/penrose.mjs`, Node) for figures that need free placement |
+| Layout | By kind: `sequence` code grid; `structure` ELK (`layout/elk.mjs`); `diagram` parts as given, Penrose places the callouts (`layout/penrose.mjs`) |
+| Crayon look | rough.js (`layout/paint.mjs`), seeded |
 | Render | resvg (`resvg-py`), theme fonts only, system fonts off |
 | Device export | Pillow: baseline JPEG, 4:2:0, whole 16 px blocks |
 
@@ -47,7 +50,7 @@ with no browser: the same spec always gives the same pixels.
 |---|---|
 | Font | Kalam (same as production, OFL licence), shipped in the repo |
 | Colours | Roles only (`ink`, `a`–`d`, `highlight`, `good`, `bad`); a spec never names a colour |
-| Sizes | One profile per screen: web 1600×1200, device 320×224 (whole 16 px blocks, smallest text 9 px) |
+| Sizes | One profile per screen: web 1600×1200, device 320×224 (whole 16 px blocks, smallest font 10 px) |
 | Randomness | One seed for every layout and rough stroke |
 
 ## Stages of this experiment
@@ -56,7 +59,7 @@ with no browser: the same spec always gives the same pixels.
 |---|---|---|
 | 0 | Skeleton, theme, empty UI | done |
 | 1 | Renderer spike: 5 hand-written specs through Penrose and resvg, both screens (go/no-go) | done: **go**, see [findings](docs/stage-1-findings.md) |
-| 2 | Spec schema and compiler (Penrose, Vega-Lite, ELK/D2) | |
+| 2 | Spec schema and compiler (Penrose, Vega-Lite, ELK/D2) | done: 7 of 7 real figures pass, see [findings](docs/stage-2-findings.md); Vega-Lite waits for a real chart |
 | 3 | PDF upload, figure extraction (the backend's own code), selection | |
 | 4 | The model writes the spec | |
 | 5 | UI: run progress and side-by-side pictures | |

@@ -1,0 +1,66 @@
+{
+  "version": "scene-spec/1",
+  "id": "plant-flowchart",
+  "title": "Analyse the flowchart",
+  "figure": {
+    "kind": "structure",
+    "flow": "down",
+    "nodes": [
+      {
+        "id": "plant",
+        "text": "Plant"
+      },
+      {
+        "id": "leaves",
+        "text": "Does it have leaves?"
+      },
+      {
+        "id": "venation",
+        "text": "Does it have reticulate venation?"
+      },
+      {
+        "id": "a",
+        "text": "A",
+        "shape": "circle"
+      },
+      {
+        "id": "b",
+        "text": "B",
+        "shape": "circle"
+      }
+    ],
+    "edges": [
+      {
+        "source": "plant",
+        "target": "leaves",
+        "label": "Yes"
+      },
+      {
+        "source": "leaves",
+        "target": "venation",
+        "label": "Yes"
+      },
+      {
+        "source": "venation",
+        "target": "a",
+        "label": "Yes"
+      },
+      {
+        "source": "venation",
+        "target": "b",
+        "label": "No"
+      }
+    ]
+  },
+  "source": {
+    "book": "NCERT Curiosity, Grade 6, Chapter 2 (Diversity in the Living World), Reprint 2026-27",
+    "pdf": "Science2.pdf",
+    "pdf_page": 24,
+    "crop": [
+      0.42,
+      0.485,
+      0.83,
+      0.765
+    ]
+  }
+}

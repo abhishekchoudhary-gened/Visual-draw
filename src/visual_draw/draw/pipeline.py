@@ -1,4 +1,4 @@
-"""One figure on one target: layout → SVG → PNG (→ JPEG for the device) → checks, drawn twice to prove it repeats."""
+"""One figure on one target: compile → SVG → PNG (→ JPEG for the device) → checks, drawn twice to prove it repeats."""
 
 from __future__ import annotations
 
@@ -7,9 +7,11 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from visual_draw.draw.checks import Check, check
-from visual_draw.draw.layout import Engine, LayoutError, layout
-from visual_draw.draw.render import to_jpeg, to_png, to_svg
-from visual_draw.draw.spec import FigureSpec
+from visual_draw.draw.compile import compile_scene
+from visual_draw.draw.node import WorkerError
+from visual_draw.draw.render import to_jpeg, to_png, to_svgs
+from visual_draw.draw.sequence import DoesNotFit
+from visual_draw.draw.spec import SceneSpec
 from visual_draw.theme import Theme
 
 TargetName = Literal["web", "device"]
@@ -22,6 +24,7 @@ class Drawn:
     png: bytes = b""
     jpeg: bytes = b""
     checks: list[Check] = field(default_factory=list)
+    engine: str = ""
     rows: int = 0
     solver_ms: float = 0
     error: str = ""
@@ -35,26 +38,25 @@ class Drawn:
         return ([f"layout: {self.error}"] if self.error else []) + [c.name for c in self.checks if not c.ok]
 
 
-def _once(spec: FigureSpec, name: TargetName, theme: Theme, engine: Engine) -> Drawn:
+def _once(spec: SceneSpec, name: TargetName, theme: Theme) -> Drawn:
     target = theme.targets[name]
     try:
-        lay = layout(spec, target, theme, engine)
-    except LayoutError as exc:
+        scene = compile_scene(spec, target, theme)
+        svg, bare = to_svgs(scene, target, theme)
+    except (DoesNotFit, WorkerError) as exc:
         return Drawn(name, error=str(exc)[:500])
-    svg = to_svg(lay, target, theme)
     png = to_png(svg, theme)
     jpeg = to_jpeg(png, target) if "jpeg" in target.formats else b""
-    return Drawn(name, svg, png, jpeg, check(lay, target), lay.rows, lay.solver_ms)
+    checks = check(scene, target, to_png(bare, theme))
+    return Drawn(name, svg, png, jpeg, checks, scene.engine, scene.rows, scene.solver_ms)
 
 
-def draw(spec: FigureSpec, name: TargetName, theme: Theme, engine: Engine = "grid") -> Drawn:
-    first = _once(spec, name, theme, engine)
+def draw(spec: SceneSpec, name: TargetName, theme: Theme) -> Drawn:
+    first = _once(spec, name, theme)
     if first.error:
         return first
-    again = _once(spec, name, theme, engine)
+    again = _once(spec, name, theme)
     digest = lambda d: hashlib.sha256(d.png + d.jpeg).hexdigest()  # noqa: E731
     same = digest(first) == digest(again)
-    first.checks.append(
-        Check("repeatable", same, "drawn twice, same bytes" if same else "drawn twice, the bytes differ")
-    )
+    first.checks.append(Check("repeatable", same, "drawn twice, same bytes" if same else "drawn twice, the bytes differ"))
     return first

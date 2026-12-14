@@ -8,13 +8,14 @@ import math
 from dataclasses import dataclass, field
 from typing import assert_never
 
+from visual_draw.draw.scene import Prim
 from visual_draw.draw.spec import (
     ColourRole,
     CompleteGraph,
     Hypercube,
     OddSquare,
     Polygon,
-    Shape,
+    LibraryShape,
     TriangularDots,
 )
 
@@ -71,7 +72,7 @@ def _hypercube(dim: int, colour: ColourRole, copy: ColourRole) -> Geometry:
     return geo
 
 
-def geometry(shape: Shape) -> Geometry:
+def geometry(shape: LibraryShape) -> Geometry:
     match shape:
         case Polygon(sides=n, colour=c):
             return Geometry(fills=[(_regular(n), c)])
@@ -96,25 +97,15 @@ def geometry(shape: Shape) -> Geometry:
             assert_never(shape)
 
 
-def paint(
+def to_prims(
     geo: Geometry, x: float, y: float, scale: float, colours: dict[str, str], line_px: float, dot_px: tuple[float, float]
-) -> str:
-    """SVG for ``geo`` drawn at ``scale`` px per unit, its bounding box's top-left at (x, y). A dot's radius stays
-    within ``dot_px`` (min, max): visible on a small screen, never a blob on a big one."""
+) -> list[Prim]:
+    """``geo`` drawn at ``scale`` px per unit, its bounding box's top-left at (x, y). A dot's radius stays within
+    ``dot_px`` (min, max): visible on a small screen, never a blob on a big one."""
     x0, y0, _, _ = geo.bbox()
-    px = lambda u, v: (round(x + (u - x0) * scale, 2), round(y + (v - y0) * scale, 2))  # noqa: E731
-    out = []
-    for pts, role in geo.fills:
-        path = " ".join(f"{a},{b}" for a, b in (px(*p) for p in pts))
-        out.append(f'<polygon points="{path}" fill="{colours[role]}" stroke="{colours["ink"]}" stroke-width="{line_px}"/>')
-    for x1, y1, x2, y2, role in geo.segments:
-        (a, b), (c, d) = px(x1, y1), px(x2, y2)
-        out.append(
-            f'<line x1="{a}" y1="{b}" x2="{c}" y2="{d}" stroke="{colours[role]}" stroke-width="{line_px}" '
-            'stroke-linecap="round"/>'
-        )
-    r = round(min(max(DOT_R * scale, dot_px[0]), dot_px[1]), 2)
-    for u, v, role in geo.dots:
-        cx, cy = px(u, v)
-        out.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{colours[role]}"/>')
-    return "\n".join(out)
+    px = lambda u, v: (x + (u - x0) * scale, y + (v - y0) * scale)  # noqa: E731
+    out = [Prim("polygon", colours["ink"], colours[role], line_px, tuple(px(*p) for p in pts)) for pts, role in geo.fills]
+    out += [Prim("path", colours[role], None, line_px, (px(a, b), px(c, d))) for a, b, c, d, role in geo.segments]
+    r = min(max(DOT_R * scale, dot_px[0]), dot_px[1])
+    out += [Prim("dot", None, colours[role], 0, centre=px(u, v), r=r, rough=False) for u, v, role in geo.dots]
+    return out

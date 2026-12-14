@@ -15,22 +15,32 @@ def main() -> None:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--reload", action="store_true", help="restart on code changes")
-    spike = sub.add_parser("spike", help="Stage 1: draw the hand-written specs and save them as the 'spike' run")
-    spike.add_argument("--pdf", type=Path, required=True, help="the chapter PDF the specs' figures come from")
+    examples = sub.add_parser("examples", help="draw the example specs on both screens and save them as a run")
+    examples.add_argument("--pdf-dir", type=Path, required=True, help="the folder holding the specs' textbook PDFs")
+    sub.add_parser("schema", help="write the scene spec's JSON Schema to schema/scene-spec.v1.json")
     args = parser.parse_args()
 
     if args.command == "serve":
         uvicorn.run("visual_draw.app:create_app", factory=True, host=args.host, port=args.port, reload=args.reload)
-    elif args.command == "spike":
+    elif args.command == "examples":
         from visual_draw.app import data_dir
-        from visual_draw.spike import run_spike
+        from visual_draw.examples import run_examples
 
-        run = run_spike(args.pdf, data_dir())
+        run = run_examples(args.pdf_dir, data_dir())
         for fig in run.figures:
-            for engine, by in fig.results.items():
-                for screen, r in by.items():
-                    print(f"{fig.id:22} {engine:8} {screen:7} {'ok' if r.ok else 'FAIL ' + ', '.join(r.problems)}")
-        print(f"{run.counts.done} of {run.counts.selected} figures pass everywhere. Open the app's Visuals tab.")
+            for screen, r in fig.results.items():
+                verdict = "ok" if r.ok else "FAIL " + ", ".join(r.problems)
+                print(f"{fig.id:22} {fig.kind:10} {screen:7} {r.engine:18} {verdict}")
+        print(f"{run.counts.done} of {run.counts.selected} figures pass on both screens. Open the app's Visuals tab.")
+    elif args.command == "schema":
+        import json
+
+        from visual_draw.draw.spec import SceneSpec
+
+        out = Path(__file__).resolve().parents[2] / "schema" / "scene-spec.v1.json"
+        out.parent.mkdir(exist_ok=True)
+        out.write_text(json.dumps(SceneSpec.model_json_schema(), indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {out}")
 
 
 if __name__ == "__main__":

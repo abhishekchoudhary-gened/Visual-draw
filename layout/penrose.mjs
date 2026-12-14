@@ -2,8 +2,8 @@
 //   { "domain": "...", "substance": "...", "style": "...", "variation": "seed" }
 // and writes the optimised shapes on stdout:
 //   { "ok": true, "shapes": [{ "name": "`I1`.box", "kind": "Rectangle", "x": .., "y": .., "w": .., "h": .. }], "steps": n }
-// Coordinates are converted to SVG's: origin top-left, y down. Only Rectangles are laid out: what is drawn inside a box
-// (a polygon, dots, text) is drawn by Python afterwards, so Penrose never needs to measure text.
+// Coordinates are converted to SVG's: origin top-left, y down. Only Rectangles move (a label's measured box): what is
+// drawn is drawn by Python afterwards, so Penrose never needs to measure text.
 
 // Penrose's compile sets up MathJax for its own label shapes, which expects a browser window even when, as here, no
 // text is laid out. An in-memory DOM satisfies it; no browser runs and nothing is measured with it.
@@ -36,7 +36,8 @@ const main = async () => {
   }
   const state = done.value;
   const [cw, ch] = state.canvas.size;
-  const shapes = state.computeShapes(state.varyingValues).map((s) => {
+  // Only the movable boxes come back (Rectangles); fixed obstacles (polygons, polylines, circles) stay where given.
+  const shapes = state.computeShapes(state.varyingValues).filter((s) => s.shapeType === "Rectangle").map((s) => {
     const [cx, cy] = s.center.contents.map(num);
     const w = num(s.width.contents), h = num(s.height.contents);
     return { name: s.name.contents, kind: s.shapeType, x: cx - w / 2 + cw / 2, y: ch / 2 - cy - h / 2, w, h };

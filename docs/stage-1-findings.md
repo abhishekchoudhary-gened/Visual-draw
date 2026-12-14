@@ -2,7 +2,7 @@
 
 Five real figures from NCERT Ganita Prakash Grade 6, Chapter 1 (regular polygons, complete graphs, triangular
 numbers, odd numbers making a square, powers of 2), hand-written as scene specs (`specs/spike/`), drawn on both screens
-with two layout engines. Reproduce: `uv run vd spike --pdf <Maths.pdf>`, then the app's Visuals tab.
+with two layout engines. Stage 2 replaced the spike command with `vd examples`; these specs live on in `specs/examples`.
 
 ## Verdict: go
 

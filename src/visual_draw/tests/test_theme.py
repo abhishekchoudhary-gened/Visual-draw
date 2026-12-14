@@ -19,8 +19,9 @@ def test_the_device_target_matches_the_boards_picture_box():
 
 def _target(**changes):
     base = dict(
-        width=320, height=224, margin=4, formats=("jpeg",), min_text_px=9, align=16, jpeg_quality=85,
+        width=320, height=224, margin=4, formats=("jpeg",), min_text_px=9, min_font_px=10, align=16, jpeg_quality=85,
         text_px={"title": 18, "label": 14, "small": 12, "caption": 13}, stroke_px={"outline": 2, "line": 1.5},
+        crayon={"roughness": 0.35, "fill_style": "solid", "hachure_gap": 4},
     )
     return Target(**(base | changes))
 

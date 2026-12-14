@@ -1,0 +1,56 @@
+{
+  "version": "scene-spec/1",
+  "id": "powers-of-two",
+  "title": "Powers of 2",
+  "figure": {
+    "kind": "sequence",
+    "items": [
+      {
+        "shape": {
+          "kind": "hypercube",
+          "dim": 0
+        },
+        "label": "1"
+      },
+      {
+        "shape": {
+          "kind": "hypercube",
+          "dim": 1
+        },
+        "label": "2"
+      },
+      {
+        "shape": {
+          "kind": "hypercube",
+          "dim": 2
+        },
+        "label": "4"
+      },
+      {
+        "shape": {
+          "kind": "hypercube",
+          "dim": 3
+        },
+        "label": "8"
+      },
+      {
+        "shape": {
+          "kind": "hypercube",
+          "dim": 4
+        },
+        "label": "16"
+      }
+    ]
+  },
+  "source": {
+    "book": "NCERT Ganita Prakash, Grade 6, Chapter 1 (Patterns in Mathematics), Reprint 2026-27",
+    "pdf": "Maths.pdf",
+    "pdf_page": 6,
+    "crop": [
+      0.25,
+      0.145,
+      0.85,
+      0.265
+    ]
+  }
+}
