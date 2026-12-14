@@ -9,13 +9,25 @@ alternative and compares it with production on a real chapter.
 
 ## Run it
 
-Needs [uv](https://docs.astral.sh/uv/) and Python 3.13.
+Needs [uv](https://docs.astral.sh/uv/), Python 3.13 and Node 22. Once:
+
+```bash
+cd layout && npm ci && cd ..
+```
+
+Draw the Stage 1 spike figures (the PDF stays where it is; nothing from it is copied into git):
+
+```bash
+uv run vd spike --pdf ~/Desktop/backend/.data/sources/Maths.pdf
+```
+
+Start the app, then open http://127.0.0.1:8765:
 
 ```bash
 uv run vd serve
 ```
 
-Then open http://127.0.0.1:8765. Tests: `uv run pytest`.
+Tests: `uv run pytest`.
 
 ## The pipeline
 
@@ -23,6 +35,13 @@ Then open http://127.0.0.1:8765. Tests: `uv run pytest`.
 
 Only **Select** and **Scene spec** call a model (Gemini on Vertex). Everything after the spec is deterministic code,
 with no browser: the same spec always gives the same pixels.
+
+| Step | Tool |
+|---|---|
+| Measure text | HarfBuzz (`uharfbuzz`) with the theme's font file |
+| Layout | Code (grid / flow); Penrose (`layout/penrose.mjs`, Node) for figures that need free placement |
+| Render | resvg (`resvg-py`), theme fonts only, system fonts off |
+| Device export | Pillow: baseline JPEG, 4:2:0, whole 16 px blocks |
 
 | Fixed by code (`src/visual_draw/theme/theme.json`) | |
 |---|---|
@@ -36,7 +55,7 @@ with no browser: the same spec always gives the same pixels.
 | Stage | What | Status |
 |---|---|---|
 | 0 | Skeleton, theme, empty UI | done |
-| 1 | Renderer spike: 5 hand-written specs through Penrose and resvg, both screens (go/no-go) | |
+| 1 | Renderer spike: 5 hand-written specs through Penrose and resvg, both screens (go/no-go) | done: **go**, see [findings](docs/stage-1-findings.md) |
 | 2 | Spec schema and compiler (Penrose, Vega-Lite, ELK/D2) | |
 | 3 | PDF upload, figure extraction (the backend's own code), selection | |
 | 4 | The model writes the spec | |

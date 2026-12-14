@@ -1,0 +1,9 @@
+{
+  "id": "odd-numbers-square",
+  "title": "A picture can explain it",
+  "caption": "1 + 3 + 5 + 7 + 9 + 11 = 36",
+  "items": [
+    {"shape": {"kind": "odd_square", "n": 6}}
+  ],
+  "source": {"book": "NCERT Ganita Prakash, Grade 6, Chapter 1 (Patterns in Mathematics), Reprint 2026-27", "pdf_page": 7, "crop": [0.34, 0.145, 0.61, 0.345]}
+}

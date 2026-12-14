@@ -61,6 +61,8 @@ h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .flow li.active { background: #fff8e6; box-shadow: 0 0 0 2px var(--model); }
 .flow li.done .label::before { content: "✓ "; color: var(--good); }
 .flow li.failed .label::before { content: "✗ "; color: var(--bad); }
+.flow li.by-hand { background: repeating-linear-gradient(135deg, #fff, #fff 6px, #f3f4f6 6px, #f3f4f6 12px); }
+.flow li.by-hand .label::before { content: "✋ "; }
 
 .legend { font-size: 12px; color: var(--muted); display: flex; gap: 16px; }
 .legend .by::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
@@ -75,6 +77,27 @@ h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .targets { border-collapse: collapse; background: var(--card); font-size: 13px; }
 .targets th, .targets td { text-align: left; padding: 6px 12px; border-bottom: 1px solid var(--line); }
 
-.compare { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 340px; gap: 12px; align-items: start; }
 .compare.head div { font-weight: 600; padding: 8px; border-bottom: 2px solid var(--line); }
 .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+
+.toolbar { justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.field.inline { flex-direction: row; align-items: center; gap: 8px; }
+.field.inline select { min-width: 0; }
+
+.figure { margin: 18px 0 28px; }
+.figure h3 { margin: 0 0 2px; font-size: 16px; }
+.figure h3 .verdict { font-size: 13px; margin-left: 8px; }
+.figure .source { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.cell { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 120px; }
+.cell img { display: block; max-width: 100%; max-height: 320px; height: auto; margin: 0 auto; object-fit: contain; }
+.cell img.real { width: auto; max-width: none; image-rendering: auto; border: 1px dashed var(--line); }
+.cell .none { color: var(--muted); font-size: 13px; padding: 30px 8px; text-align: center; }
+.checks { list-style: none; padding: 0; margin: 8px 0 0; font-size: 12px; }
+.checks li { padding: 1px 0; }
+.checks .pass::before { content: "✓ "; color: var(--good); }
+.checks .fail { color: var(--bad); }
+.checks .fail::before { content: "✗ "; }
+.meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.verdict.ok { color: var(--good); }
+.verdict.bad { color: var(--bad); }

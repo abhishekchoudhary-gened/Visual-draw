@@ -42,5 +42,7 @@ def create_app(data: Path | None = None) -> FastAPI:
     def get_runs() -> list[Run]:
         return list_runs(root)
 
+    root.mkdir(parents=True, exist_ok=True)
+    app.mount("/files", StaticFiles(directory=root), name="files")
     app.mount("/", StaticFiles(directory=UI_DIR, html=True), name="ui")
     return app

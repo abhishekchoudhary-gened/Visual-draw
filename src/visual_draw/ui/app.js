@@ -27,17 +27,61 @@ for (const tab of document.querySelectorAll('[role="tab"]')) tab.addEventListene
 
 // ---------- pipeline flow ----------
 // state: the stage a run is in now. Earlier stages show as done; none is active when there is no run.
-function drawFlow(stages, current = null, failed = false) {
-  const at = stages.findIndex((s) => s.id === current);
+function drawFlow(stages, run = null) {
+  const at = run ? stages.findIndex((s) => s.id === run.stage) : -1;
   $('#flow').replaceChildren(
     ...stages.map((s, i) => {
-      const state = at < 0 ? '' : i < at ? 'done' : i === at ? (failed ? 'failed' : 'active') : '';
+      let state = at < 0 ? '' : i < at || (i === at && run.finished) ? 'done' : i === at ? 'active' : '';
+      if (state === 'done' && run.by_hand.includes(s.id)) state = 'by-hand';
       return el(
         'li',
         { class: `${s.by} ${state}`.trim(), title: `${s.summary} (by ${s.by})` },
         el('span', { class: 'scope' }, s.scope === 'run' ? 'per chapter' : 'per figure'),
         el('span', { class: 'label' }, s.label),
-        el('span', { class: 'summary' }, s.summary),
+        el('span', { class: 'summary' }, state === 'by-hand' ? 'done by hand in this run' : s.summary),
+      );
+    }),
+  );
+}
+
+// ---------- visuals ----------
+const file = (path) => `/files/${path}`;
+
+function cellImage(path, alt, real = false) {
+  return path ? el('img', { src: file(path), alt, class: real ? 'real' : '', loading: 'lazy' }) : null;
+}
+
+function cellResult(result, screen) {
+  if (!result) return el('div', { class: 'cell' }, el('div', { class: 'none' }, 'not drawn'));
+  const img = screen === 'device'
+    ? cellImage(result.files.jpeg ?? result.files.png, `${screen} picture`, true)
+    : cellImage(result.files.png, `${screen} picture`);
+  const checks = el('ul', { class: 'checks' },
+    ...result.checks.map((c) => el('li', { class: c.ok ? 'pass' : 'fail', title: c.detail }, c.name)));
+  const meta = el('div', { class: 'meta' },
+    `${result.rows} row${result.rows === 1 ? '' : 's'} · layout ${result.solver_ms} ms` +
+    (result.files.jpeg ? ' · baseline JPEG' : ''));
+  return el('div', { class: 'cell' }, img ?? el('div', { class: 'none' }, result.problems.join(', ')), checks, meta);
+}
+
+function drawVisuals(run) {
+  const engine = $('#engine-picker').value;
+  const figures = run?.figures ?? [];
+  $('#visuals-empty').hidden = figures.length > 0;
+  $('#visuals-run').textContent = run ? `${run.chapter} · ${figures.length} figures` : '';
+  $('#figures').replaceChildren(
+    ...figures.map((f) => {
+      const by = f.results[engine] ?? {};
+      const ok = by.web?.ok && by.device?.ok;
+      return el('article', { class: 'figure' },
+        el('h3', {}, f.title, el('span', { class: `verdict ${ok ? 'ok' : 'bad'}` }, ok ? '✓ passes on both screens' : '✗ fails a check')),
+        el('div', { class: 'source' }, f.source),
+        el('div', { class: 'compare' },
+          el('div', { class: 'cell' }, cellImage(f.textbook, 'textbook figure') ?? el('div', { class: 'none' }, 'no crop')),
+          el('div', { class: 'cell' }, cellImage(f.production, 'production picture') ?? el('div', { class: 'none' }, 'not exported yet (Stage 6)')),
+          cellResult(by.web, 'web'),
+          cellResult(by.device, 'device'),
+        ),
       );
     }),
   );
@@ -53,13 +97,16 @@ function drawRuns(runs, stages) {
   if (!runs.length) {
     drawCounts();
     drawFlow(stages);
+    drawVisuals(null);
     return;
   }
   picker.replaceChildren(...runs.map((r) => el('option', { value: r.id }, `${r.chapter} · ${new Date(r.created_at).toLocaleString()}`)));
   const show = () => {
     const run = runs.find((r) => r.id === picker.value) ?? runs[0];
     drawCounts(run.counts);
-    drawFlow(stages, run.stage);
+    drawFlow(stages, run);
+    drawVisuals(run);
+    $('#engine-picker').onchange = () => drawVisuals(run);
   };
   picker.onchange = show;
   show();

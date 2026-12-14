@@ -1,6 +1,6 @@
-"""A run: one uploaded chapter going through the pipeline. Each lives in ``<data>/runs/<id>/run.json``.
+"""A run: one chapter going through the pipeline. Each lives in ``<data>/runs/<id>/run.json``, its files beside it.
 
-Runs are only read here for now; Stage 3 starts creating them from an upload.
+Files are named relative to the data directory, which the app serves at ``/files``.
 """
 
 from __future__ import annotations
@@ -19,7 +19,41 @@ class Counts(BaseModel):
     selected: int = 0
     """Figures chosen for redrawing."""
     done: int = 0
+    """Selected figures drawn with every check passing, on every screen."""
     failed: int = 0
+
+
+class CheckResult(BaseModel):
+    name: str
+    ok: bool
+    detail: str
+
+
+class TargetResult(BaseModel):
+    """One figure on one screen with one layout engine."""
+
+    ok: bool
+    problems: list[str] = Field(default_factory=list)
+    checks: list[CheckResult] = Field(default_factory=list)
+    files: dict[str, str] = Field(default_factory=dict)
+    """format (svg, png, jpeg) -> path under the data directory."""
+    rows: int = 0
+    solver_ms: float = 0
+
+
+class FigureResult(BaseModel):
+    id: str
+    title: str
+    source: str
+    """Where the textbook prints it, for a person: book and page."""
+    stage: StageId
+    ok: bool
+    textbook: str | None = None
+    """The textbook's own figure, cropped from the PDF (path under the data directory)."""
+    production: str | None = None
+    """Production's picture of the same figure, once exported."""
+    results: dict[str, dict[str, TargetResult]] = Field(default_factory=dict)
+    """engine (grid, penrose) -> screen (web, device) -> result."""
 
 
 class Run(BaseModel):
@@ -28,7 +62,21 @@ class Run(BaseModel):
     created_at: datetime
     stage: StageId
     """The stage the run is in now (or finished at)."""
+    finished: bool = False
     counts: Counts = Field(default_factory=Counts)
+    by_hand: list[StageId] = Field(default_factory=list)
+    """Stages a person did instead of the pipeline (the spike's hand-written specs)."""
+    figures: list[FigureResult] = Field(default_factory=list)
+
+
+def run_dir(data_dir: Path, run_id: str) -> Path:
+    return data_dir / "runs" / run_id
+
+
+def save_run(data_dir: Path, run: Run) -> None:
+    path = run_dir(data_dir, run.id) / "run.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(run.model_dump_json(indent=2), encoding="utf-8")
 
 
 def list_runs(data_dir: Path) -> list[Run]:
