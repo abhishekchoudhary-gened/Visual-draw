@@ -68,7 +68,7 @@ with no browser: the same spec always gives the same pixels.
 | 2 | Spec schema and compiler (Penrose, Vega-Lite, ELK/D2) | done: 7 of 7 real figures pass, see [findings](docs/stage-2-findings.md); Vega-Lite waits for a real chart |
 | 3 | PDF upload, figure extraction (the backend's own code), selection | done: upload, live progress, roles; see [findings](docs/stage-3-findings.md) |
 | 4 | The model writes the spec | done: draw or keep the textbook picture; see [findings](docs/stage-4-findings.md); multi-panel figures: [findings](docs/stage-4b-panels-findings.md) |
-| 5 | UI: run progress and side-by-side pictures | |
+| 5 | UI: run progress and side-by-side pictures | done: summary, filters, per-figure flow, failure reasons, full-size viewer; see [notes](docs/stage-5-findings.md) |
 | 6 | Comparison with production and a report | |
 
 ## Rules

@@ -1,0 +1,116 @@
+// The Visuals tab: a summary of the run's figures, filters, and one row per figure (textbook | production | web | device).
+import { $, el, file } from './dom.js';
+import { figureFlow } from './flow.js';
+import { openViewer } from './viewer.js';
+
+const drawn = (f) => Boolean(f.results?.web && f.results?.device);
+const failing = (f) => (drawn(f) && !f.ok) || Boolean(f.selected !== false && f.decision_why && !f.kind);
+
+export const FILTERS = [
+  ['all', 'All', () => true],
+  ['redrawn', 'Redrawn', (f) => f.kind && f.kind !== 'crop'],
+  ['kept', 'Kept picture', (f) => f.kind === 'crop'],
+  ['passing', 'Passing', (f) => drawn(f) && f.ok],
+  ['failing', 'Failing', failing],
+  ['skipped', 'Not selected', (f) => f.selected === false],
+];
+
+let filter = 'all';
+let current = null;
+
+function summary(figures) {
+  const chosen = figures.filter((f) => f.selected !== false);
+  const failedChecks = {};
+  for (const f of chosen) {
+    for (const r of Object.values(f.results ?? {})) {
+      for (const c of r.checks) if (!c.ok) failedChecks[c.name] = (failedChecks[c.name] ?? 0) + 1;
+    }
+  }
+  const stat = (n, label, cls = '') => el('div', { class: `stat ${cls}`.trim() }, el('b', {}, String(n)), label);
+  return el('div', { class: 'summary-strip' },
+    stat(chosen.length, 'selected'),
+    stat(chosen.filter((f) => f.kind && f.kind !== 'crop').length, 'redrawn'),
+    stat(chosen.filter((f) => f.kind === 'crop').length, 'kept picture'),
+    stat(chosen.filter((f) => drawn(f) && f.ok).length, 'pass on both screens', 'good'),
+    stat(chosen.filter(failing).length, 'failing', chosen.some(failing) ? 'bad' : ''),
+    Object.keys(failedChecks).length
+      ? el('div', { class: 'stat wide' }, 'failed checks: ',
+        ...Object.entries(failedChecks).map(([name, n]) => el('span', { class: 'chip bad' }, `${name} ×${n}`)))
+      : '');
+}
+
+function filters(figures) {
+  return el('div', { class: 'filters', role: 'group', 'aria-label': 'Show' },
+    ...FILTERS.map(([id, label, test]) => el('button', {
+      type: 'button', class: `chip ${filter === id ? 'on' : ''}`.trim(), 'aria-pressed': String(filter === id),
+      onclick: () => { filter = id; drawVisuals(current); },
+    }, `${label} (${figures.filter(test).length})`)));
+}
+
+function image(path, alt, group, cls = '') {
+  if (!path) return null;
+  return el('img', { src: file(path), alt, class: cls, loading: 'lazy', tabindex: '0', title: 'Open full size',
+    onclick: () => openViewer(group, group.findIndex((g) => g.path === path)),
+    onkeydown: (e) => { if (e.key === 'Enter') openViewer(group, group.findIndex((g) => g.path === path)); } });
+}
+
+function screenCell(result, screen, waiting, group) {
+  if (!result) return el('div', { class: 'cell' }, el('div', { class: 'none' }, waiting));
+  const pages = result.pages?.length ? result.pages : [result.files];
+  const imgs = pages.map((files, i) => image(screen === 'device' ? files.jpeg ?? files.png : files.png,
+    `${screen} picture, page ${i + 1}`, group, screen === 'device' ? 'real' : '')).filter(Boolean);
+  const failed = result.checks.filter((c) => !c.ok);
+  return el('div', { class: 'cell' },
+    imgs.length > 1 ? el('div', { class: 'meta' }, `${imgs.length} pages: the panels do not fit one picture readably`) : '',
+    imgs.length ? el('div', { class: 'pages' }, ...imgs) : el('div', { class: 'none' }, result.problems.join(', ')),
+    el('ul', { class: 'checks' }, ...result.checks.map((c) => el('li', { class: c.ok ? 'pass' : 'fail', title: c.detail }, c.name))),
+    failed.length ? el('div', { class: 'why-failed' }, ...failed.map((c) => el('div', {}, el('b', {}, `${c.name}: `), c.detail))) : '',
+    el('div', { class: 'meta' }, `${result.engine}` + (result.solver_ms ? ` · solver ${result.solver_ms} ms` : '') +
+      (result.files.jpeg ? ' · baseline JPEG' : '')));
+}
+
+function figureRow(f) {
+  const ok = drawn(f) && f.ok;
+  const crops = f.crops.length ? f.crops : f.textbook ? [f.textbook] : [];
+  const group = [
+    ...crops.map((p) => ({ path: p, label: `${f.title}: textbook` })),
+    ...['web', 'device'].flatMap((screen) => {
+      const r = f.results?.[screen];
+      const pages = r ? (r.pages?.length ? r.pages : [r.files]) : [];
+      return pages.map((files, i) => ({
+        path: screen === 'device' ? files.jpeg ?? files.png : files.png,
+        label: `${f.title}: ${screen}${pages.length > 1 ? `, page ${i + 1} of ${pages.length}` : ''}`,
+        real: screen === 'device',
+      }));
+    }),
+  ].filter((g) => g.path);
+  const waiting = f.selected === false ? 'not redrawn: decorative' : f.decision_why ? 'no spec: see above' : 'not drawn yet';
+  return el('article', { class: `figure ${f.selected === false ? 'skipped' : ''}`.trim(), id: `fig-${f.id}` },
+    el('h3', {}, f.title,
+      f.role ? el('span', { class: `role ${f.role}`, title: f.reason ?? '' }, f.role) : '',
+      f.kind ? el('span', { class: 'kind' }, f.kind) : '',
+      drawn(f) ? el('span', { class: `verdict ${ok ? 'ok' : 'bad'}` }, ok ? '✓ passes on both screens' : '✗ fails a check')
+        : f.selected === false ? el('span', { class: 'verdict' }, 'not redrawn') : ''),
+    el('div', { class: 'source' }, f.source),
+    figureFlow(f),
+    f.reason ? el('div', { class: 'reason' }, `Why ${f.role}: ${f.reason}`) : '',
+    f.decision_why ? el('div', { class: 'reason' }, `${f.decision === 'crop' ? 'Kept the textbook picture' : f.decision === 'draw' ? 'Drawn from a spec' : 'No spec'}: ${f.decision_why}`) : '',
+    f.kind ? el('details', { class: 'spec' }, el('summary', {}, 'scene spec'), el('pre', {}, JSON.stringify(f.spec, null, 2))) : '',
+    el('div', { class: 'compare' },
+      el('div', { class: 'cell crops' }, ...(crops.length ? crops.map((c) => image(c, 'textbook figure', group)) : [el('div', { class: 'none' }, 'no crop')])),
+      el('div', { class: 'cell' }, image(f.production, 'production picture', group) ?? el('div', { class: 'none' }, 'not exported yet (Stage 6)')),
+      screenCell(f.results?.web, 'web', waiting, group),
+      screenCell(f.results?.device, 'device', waiting, group)));
+}
+
+export function drawVisuals(run) {
+  current = run;
+  const figures = run?.figures ?? [];
+  const test = FILTERS.find(([id]) => id === filter)[2];
+  const shown = figures.filter(test);
+  $('#visuals-empty').hidden = figures.length > 0;
+  $('#visuals-run').textContent = run ? run.chapter : '';
+  $('#visuals-head').replaceChildren(...(figures.length ? [summary(figures), filters(figures)] : []));
+  $('#figures').replaceChildren(...(shown.length || !figures.length ? shown.map(figureRow)
+    : [el('p', { class: 'empty' }, 'No figure matches this filter.')]));
+}

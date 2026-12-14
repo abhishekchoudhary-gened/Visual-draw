@@ -29,7 +29,8 @@ def test_runs_are_listed_newest_first_and_a_broken_one_is_skipped(tmp_path):
 
 def test_the_page_is_served(tmp_path):
     page = _client(tmp_path).get("/")
-    assert page.status_code == 200 and "Visual-draw" in page.text
+    assert page.status_code == 200 and "Visual-draw" in page.text and "js/main.js" in page.text
+    assert page.headers["cache-control"] == "no-cache"  # nobody is left on an old copy of the UI
 
 
 def test_only_extraction_selection_and_the_spec_call_a_model():

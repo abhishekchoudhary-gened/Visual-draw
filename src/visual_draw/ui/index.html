@@ -67,7 +67,7 @@
       <div class="theme">
         <div class="swatches" id="swatches"></div>
         <table class="targets" id="targets">
-          <thead><tr><th>Screen</th><th>Size</th><th>Label text</th><th>Smallest text</th><th>Output</th></tr></thead>
+          <thead><tr><th>Screen</th><th>Size</th><th>Label text</th><th>Smallest font</th><th>Smallest shape / unit</th><th>Output</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -77,6 +77,7 @@
       <div class="row toolbar">
         <span id="visuals-run" class="muted"></span>
       </div>
+      <div id="visuals-head"></div>
       <div class="compare head">
         <div>Textbook</div><div>Production</div><div>New: web</div><div>New: device (real size)</div>
       </div>
@@ -85,6 +86,19 @@
     </section>
   </main>
 
-  <script src="app.js"></script>
+  <div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-label" hidden>
+    <div class="viewer-bar">
+      <span id="viewer-label"></span>
+      <span class="viewer-buttons">
+        <button type="button" id="viewer-zoom">Enlarge 2×</button>
+        <button type="button" id="viewer-prev" aria-label="Previous picture">←</button>
+        <button type="button" id="viewer-next" aria-label="Next picture">→</button>
+        <button type="button" id="viewer-close" aria-label="Close">✕</button>
+      </span>
+    </div>
+    <div id="viewer-body" class="viewer-body"></div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

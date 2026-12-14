@@ -91,6 +91,15 @@ def create_app(data: Path | None = None, settings: Settings | None = None, start
             start(root, run_id, settings or load_settings(), only_draw=True)
         return run
 
+    @app.middleware("http")
+    async def revalidate(request, call_next):
+        """The page and its scripts change as the experiment does: browsers check for a newer copy every time (cheap,
+        the files carry ETags), so nobody is left looking at yesterday's UI."""
+        response = await call_next(request)
+        if not request.url.path.startswith("/files/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     root.mkdir(parents=True, exist_ok=True)
     app.mount("/files", StaticFiles(directory=root), name="files")
     app.mount("/", StaticFiles(directory=UI_DIR, html=True), name="ui")
