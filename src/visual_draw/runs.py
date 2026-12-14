@@ -71,6 +71,8 @@ class FigureResult(BaseModel):
     """The textbook's own figure, cropped from the PDF (path under the data directory)."""
     production: str | None = None
     """Production's picture of the same figure, once exported."""
+    production_info: dict | None = None
+    """What production has for it: its target, review state, model and device image (Stage 6)."""
     results: dict[str, TargetResult] = Field(default_factory=dict)
     """screen (web, device) -> result."""
 
@@ -97,6 +99,8 @@ class Run(BaseModel):
     models: dict = Field(default_factory=dict)
     """The models and prompts used, and the model usage."""
     notes: list[str] = Field(default_factory=list)
+    production: dict | None = None
+    """The comparison with production's figures for the same chapter (Stage 6)."""
     counts: Counts = Field(default_factory=Counts)
     by_hand: list[StageId] = Field(default_factory=list)
     """Stages a person did instead of the pipeline (hand-written example specs)."""

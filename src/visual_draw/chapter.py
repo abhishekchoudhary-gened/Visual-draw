@@ -4,6 +4,7 @@ follow it: upload, extract and select (Stage 3), then the scene specs and drawin
 
 from __future__ import annotations
 
+import hashlib
 import re
 import threading
 from datetime import UTC, datetime
@@ -47,9 +48,10 @@ def create_run(data_dir: Path, upload: ChapterUpload, pdf: bytes, filename: str)
     root = run_dir(data_dir, run_id)
     root.mkdir(parents=True)
     (root / "source.pdf").write_bytes(pdf)
+    sha = hashlib.sha256(pdf).hexdigest()
     run = Run(
         id=run_id, chapter=f"{upload.book_title}, Grade {upload.grade}, Ch {upload.chapter_number}: {upload.chapter_title}",
-        created_at=now, stage="upload", source=upload.model_dump() | {"pdf_file": filename},
+        created_at=now, stage="upload", source=upload.model_dump() | {"pdf_file": filename, "pdf_sha256": sha},
     )
     save_run(data_dir, run)
     return run
@@ -67,7 +69,7 @@ def run_chapter(data_dir: Path, run_id: str, settings: Settings, draw: bool = Tr
     raises."""
     root = run_dir(data_dir, run_id)
     run = load_run(data_dir, run_id)
-    src = ChapterUpload.model_validate({k: v for k, v in run.source.items() if k != "pdf_file"})
+    src = ChapterUpload.model_validate({k: v for k, v in run.source.items() if k not in ("pdf_file", "pdf_sha256")})
     stage_of = {"render": "extract", "read_pages": "extract", "select": "select"}
 
     def on_progress(stage: str, done: int, total: int) -> None:

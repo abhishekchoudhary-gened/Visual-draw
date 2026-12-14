@@ -69,6 +69,35 @@ function screenCell(result, screen, waiting, group) {
       (result.files.jpeg ? ' · baseline JPEG' : '')));
 }
 
+function productionCell(f, group) {
+  const info = f.production_info;
+  if (!info) return el('div', { class: 'cell' }, el('div', { class: 'none' }, 'not compared with production yet'));
+  if (!info.target_key) return el('div', { class: 'cell' }, el('div', { class: 'none' }, 'production has no figure here'));
+  const device = info.device ?? { state: 'none' };
+  const review = info.decision ? `${info.decision === 'accept' ? 'accepted' : 'rejected'}${info.reasons?.length ? ` (${info.reasons.join(', ')})` : ''}` : 'not reviewed';
+  return el('div', { class: 'cell' },
+    image(f.production, 'production picture', group) ?? el('div', { class: 'none' }, info.origin ? 'picture not in the export' : `nothing drawn (${info.target_state})`),
+    el('ul', { class: 'checks' },
+      el('li', { class: info.decision === 'accept' ? 'pass' : info.decision ? 'fail' : '' }, `review: ${review}`),
+      el('li', { class: device.state === 'ready' ? 'pass' : 'fail' },
+        device.state === 'ready' ? 'device image ready' : device.state === 'refused' ? `device: refused (${device.problems.join(', ')})` : 'no device image')),
+    device.file ? image(device.file, 'production device picture', group, 'real') : '',
+    el('div', { class: 'meta' }, `${info.target_key} · ${info.origin ?? 'no picture'}${info.model ? ` · ${info.model}` : ''} · ${info.candidates} attempt${info.candidates === 1 ? '' : 's'}`));
+}
+
+function productionStrip(report) {
+  if (!report) return '';
+  const stat = (n, label, cls = '') => el('div', { class: `stat ${cls}`.trim() }, el('b', {}, String(n)), label);
+  return el('div', { class: 'summary-strip production' },
+    el('div', { class: 'stat wide' }, `Production (${report.source_id}${report.same_pdf ? '' : ', a different PDF file'}):`),
+    stat(report.production_selected, 'selected there'),
+    stat(report.matched, 'matched to ours'),
+    stat(report.production_device_ready, 'with a device image there', 'good'),
+    stat(report.ours_device_pass, 'pass on the device here', 'good'),
+    report.only_production.length ? stat(report.only_production.length, 'only in production') : '',
+    report.only_ours.length ? stat(report.only_ours.length, 'only here') : '');
+}
+
 function figureRow(f) {
   const ok = drawn(f) && f.ok;
   const crops = f.crops.length ? f.crops : f.textbook ? [f.textbook] : [];
@@ -98,7 +127,7 @@ function figureRow(f) {
     f.kind ? el('details', { class: 'spec' }, el('summary', {}, 'scene spec'), el('pre', {}, JSON.stringify(f.spec, null, 2))) : '',
     el('div', { class: 'compare' },
       el('div', { class: 'cell crops' }, ...(crops.length ? crops.map((c) => image(c, 'textbook figure', group)) : [el('div', { class: 'none' }, 'no crop')])),
-      el('div', { class: 'cell' }, image(f.production, 'production picture', group) ?? el('div', { class: 'none' }, 'not exported yet (Stage 6)')),
+      productionCell(f, group),
       screenCell(f.results?.web, 'web', waiting, group),
       screenCell(f.results?.device, 'device', waiting, group)));
 }
@@ -110,7 +139,7 @@ export function drawVisuals(run) {
   const shown = figures.filter(test);
   $('#visuals-empty').hidden = figures.length > 0;
   $('#visuals-run').textContent = run ? run.chapter : '';
-  $('#visuals-head').replaceChildren(...(figures.length ? [summary(figures), filters(figures)] : []));
+  $('#visuals-head').replaceChildren(...(figures.length ? [summary(figures), productionStrip(run.production), filters(figures)] : []));
   $('#figures').replaceChildren(...(shown.length || !figures.length ? shown.map(figureRow)
     : [el('p', { class: 'empty' }, 'No figure matches this filter.')]));
 }

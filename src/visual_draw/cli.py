@@ -19,6 +19,10 @@ def main() -> None:
     examples.add_argument("--pdf-dir", type=Path, required=True, help="the folder holding the specs' textbook PDFs")
     redraw = sub.add_parser("draw", help="Stage 4 on a run that has finished selection: write specs, draw, check")
     redraw.add_argument("run_id")
+    prod = sub.add_parser("production", help="Stage 6: compare a run with production's figures, from an export")
+    prod.add_argument("export", type=Path, help="the export.tar.gz made by stage6/export_production.py")
+    prod.add_argument("run_id")
+    prod.add_argument("--source", help="production's source id (default: the export's only matching source)")
     sub.add_parser("schema", help="write the scene spec's JSON Schema to schema/scene-spec.v1.json")
     args = parser.parse_args()
 
@@ -43,6 +47,18 @@ def main() -> None:
         draw_run(data_dir(), args.run_id, load_settings())
         run = load_run(data_dir(), args.run_id)
         print(run.error or f"{run.counts.done} of {run.counts.selected} selected figures pass on both screens")
+    elif args.command == "production":
+        import json
+
+        from visual_draw.app import data_dir
+        from visual_draw.production import compare_run, load_export
+
+        export = load_export(args.export, data_dir())
+        sources = [s["source_id"] for s in export.data["sources"]]
+        source = args.source or (sources[0] if len(sources) == 1 else None)
+        if source is None:
+            raise SystemExit(f"the export holds several sources, pick one with --source: {sources}")
+        print(json.dumps(compare_run(data_dir(), args.run_id, export, source), indent=2))
     elif args.command == "schema":
         import json
 
