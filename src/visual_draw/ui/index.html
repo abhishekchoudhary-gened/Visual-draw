@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visual-draw</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Visual-draw <span class="muted">experiment</span></h1>
+    <nav role="tablist">
+      <button role="tab" id="tab-run" aria-controls="panel-run" aria-selected="true">Run</button>
+      <button role="tab" id="tab-visuals" aria-controls="panel-visuals" aria-selected="false">Visuals</button>
+    </nav>
+    <span id="health" class="muted"></span>
+  </header>
+
+  <main>
+    <section id="panel-run" role="tabpanel" aria-labelledby="tab-run">
+      <div class="row">
+        <label class="field">Run
+          <select id="run-picker"><option value="">No runs yet</option></select>
+        </label>
+        <div class="upload" aria-disabled="true">
+          <strong>Upload a chapter PDF</strong>
+          <span class="muted">Arrives in Stage 3</span>
+        </div>
+      </div>
+
+      <h2>Figures</h2>
+      <div class="tiles" id="counts">
+        <div class="tile"><span class="n" data-count="found">0</span><span>found</span></div>
+        <div class="tile"><span class="n" data-count="selected">0</span><span>selected for drawing</span></div>
+        <div class="tile"><span class="n" data-count="done">0</span><span>done</span></div>
+        <div class="tile bad"><span class="n" data-count="failed">0</span><span>failed</span></div>
+      </div>
+
+      <h2>Pipeline</h2>
+      <ol class="flow" id="flow" aria-label="Pipeline stages"></ol>
+      <p class="legend">
+        <span class="by you">you</span>
+        <span class="by code">code (deterministic)</span>
+        <span class="by model">model</span>
+      </p>
+
+      <h2>Theme <span class="muted" id="theme-version"></span></h2>
+      <div class="theme">
+        <div class="swatches" id="swatches"></div>
+        <table class="targets" id="targets">
+          <thead><tr><th>Screen</th><th>Size</th><th>Label text</th><th>Smallest text</th><th>Output</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="panel-visuals" role="tabpanel" aria-labelledby="tab-visuals" hidden>
+      <div class="compare head">
+        <div>Textbook</div><div>Production</div><div>New: web</div><div>New: device (real size)</div>
+      </div>
+      <p class="empty" id="visuals-empty">No pictures yet. They appear here once a run draws them.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

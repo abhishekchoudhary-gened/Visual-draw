@@ -1,0 +1,14 @@
+# Textbooks, run outputs and credentials never go into git.
+data/
+*.pdf
+.env
+.env.*
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node (layout worker, from Stage 1)
+node_modules/

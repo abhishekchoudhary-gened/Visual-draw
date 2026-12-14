@@ -1,0 +1,44 @@
+{
+  "version": "theme-1",
+  "seed": 7,
+  "font": {
+    "family": "Kalam",
+    "regular": "fonts/Kalam-Regular.ttf",
+    "bold": "fonts/Kalam-Bold.ttf",
+    "licence": "fonts/OFL-Kalam.txt"
+  },
+  "colours": {
+    "ink": "#1F2933",
+    "dim": "#7B8794",
+    "a": "#E07A1F",
+    "b": "#2B8FD6",
+    "c": "#3E9B4F",
+    "d": "#7E5BC2",
+    "highlight": "#F5B829",
+    "good": "#2E9E4F",
+    "bad": "#D64545",
+    "paper": "#FFFFFF"
+  },
+  "targets": {
+    "web": {
+      "width": 1600,
+      "height": 1200,
+      "margin": 24,
+      "formats": ["svg", "png"],
+      "text_px": {"title": 76, "label": 46, "small": 36, "caption": 50},
+      "stroke_px": {"outline": 6, "line": 4},
+      "min_text_px": 24
+    },
+    "device": {
+      "width": 320,
+      "height": 224,
+      "margin": 4,
+      "formats": ["jpeg"],
+      "text_px": {"title": 18, "label": 14, "small": 12, "caption": 13},
+      "stroke_px": {"outline": 2, "line": 1.5},
+      "min_text_px": 9,
+      "align": 16,
+      "jpeg_quality": 85
+    }
+  }
+}

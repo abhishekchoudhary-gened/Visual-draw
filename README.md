@@ -1,0 +1,49 @@
+# Visual-draw
+
+An experiment, not a product decision. Can teaching pictures be drawn from a **scene spec** (what to show, never
+where), with code laying them out separately for each screen, so they also work on the 320×224 touch device?
+
+Today's pipeline has the model write drawing code with fixed pixel positions on a 1600×1200 page. Shrunk for the
+device, labels collide or become too small, so most drawn pictures get no device image. This repo tries the
+alternative and compares it with production on a real chapter.
+
+## Run it
+
+Needs [uv](https://docs.astral.sh/uv/) and Python 3.13.
+
+```bash
+uv run vd serve
+```
+
+Then open http://127.0.0.1:8765. Tests: `uv run pytest`.
+
+## The pipeline
+
+`Upload → Extract → Select → Scene spec → Validate → Measure text → Layout → Render → Device export → Checks`
+
+Only **Select** and **Scene spec** call a model (Gemini on Vertex). Everything after the spec is deterministic code,
+with no browser: the same spec always gives the same pixels.
+
+| Fixed by code (`src/visual_draw/theme/theme.json`) | |
+|---|---|
+| Font | Kalam (same as production, OFL licence), shipped in the repo |
+| Colours | Roles only (`ink`, `a`–`d`, `highlight`, `good`, `bad`); a spec never names a colour |
+| Sizes | One profile per screen: web 1600×1200, device 320×224 (whole 16 px blocks, smallest text 9 px) |
+| Randomness | One seed for every layout and rough stroke |
+
+## Stages of this experiment
+
+| Stage | What | Status |
+|---|---|---|
+| 0 | Skeleton, theme, empty UI | done |
+| 1 | Renderer spike: 5 hand-written specs through Penrose and resvg, both screens (go/no-go) | |
+| 2 | Spec schema and compiler (Penrose, Vega-Lite, ELK/D2) | |
+| 3 | PDF upload, figure extraction (the backend's own code), selection | |
+| 4 | The model writes the spec | |
+| 5 | UI: run progress and side-by-side pictures | |
+| 6 | Comparison with production and a report | |
+
+## Rules
+
+- No textbook PDFs, run outputs or credentials in git (`data/` is ignored). Uploads stay on your disk.
+- Nothing invents curriculum content: every picture is a redraw of a figure the textbook prints.
