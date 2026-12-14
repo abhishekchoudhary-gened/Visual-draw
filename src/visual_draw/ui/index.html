@@ -22,11 +22,30 @@
         <label class="field">Run
           <select id="run-picker"><option value="">No runs yet</option></select>
         </label>
-        <div class="upload" aria-disabled="true">
-          <strong>Upload a chapter PDF</strong>
-          <span class="muted">Arrives in Stage 3</span>
-        </div>
       </div>
+
+      <form id="upload-form" class="upload">
+        <strong>New run: upload a chapter PDF</strong>
+        <div class="fields">
+          <label class="field wide">PDF <input type="file" name="pdf" accept="application/pdf" required></label>
+          <label class="field wide">Book title <input name="book_title" required placeholder="Ganita Prakash"></label>
+          <label class="field">Subject
+            <select name="subject" required>
+              <option>mathematics</option><option>science</option><option>english</option>
+              <option>social science</option><option>hindi</option>
+            </select>
+          </label>
+          <label class="field">Grade <input name="grade" type="number" min="1" max="12" required></label>
+          <label class="field">Chapter no. <input name="chapter_number" type="number" min="1" max="40" required></label>
+          <label class="field wide">Chapter title <input name="chapter_title" required></label>
+          <label class="field">First PDF page <input name="first_page" type="number" min="1" placeholder="1"></label>
+          <label class="field">Last PDF page <input name="last_page" type="number" min="1" placeholder="last"></label>
+        </div>
+        <p class="muted hint">Leave the pages empty for the whole file. Exclude a solutions section at the end: it repeats the section numbers.</p>
+        <div class="row"><button type="submit">Start run</button><span id="upload-status" class="muted"></span></div>
+      </form>
+
+      <div id="run-info" class="run-info" hidden></div>
 
       <h2>Figures</h2>
       <div class="tiles" id="counts">

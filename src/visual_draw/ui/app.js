@@ -26,19 +26,24 @@ function showTab(id) {
 for (const tab of document.querySelectorAll('[role="tab"]')) tab.addEventListener('click', () => showTab(tab.id));
 
 // ---------- pipeline flow ----------
-// state: the stage a run is in now. Earlier stages show as done; none is active when there is no run.
+// Stages before the run's current one are done; the current one is active (with its progress), failed, or done when
+// the run has finished there. Stages a person did by hand are marked so.
+const PROGRESS_WORDS = { render: 'rendering page', read_pages: 'reading page', select: 'section' };
+
 function drawFlow(stages, run = null) {
   const at = run ? stages.findIndex((s) => s.id === run.stage) : -1;
   $('#flow').replaceChildren(
     ...stages.map((s, i) => {
-      let state = at < 0 ? '' : i < at || (i === at && run.finished) ? 'done' : i === at ? 'active' : '';
+      let state = at < 0 ? '' : i < at ? 'done' : i === at ? (run.error ? 'failed' : run.finished ? 'done' : 'active') : '';
       if (state === 'done' && run.by_hand.includes(s.id)) state = 'by-hand';
+      const p = state === 'active' && run.progress;
       return el(
         'li',
         { class: `${s.by} ${state}`.trim(), title: `${s.summary} (by ${s.by})` },
         el('span', { class: 'scope' }, s.scope === 'run' ? 'per chapter' : 'per figure'),
         el('span', { class: 'label' }, s.label),
-        el('span', { class: 'summary' }, state === 'by-hand' ? 'done by hand in this run' : s.summary),
+        p ? el('span', { class: 'progress' }, `${PROGRESS_WORDS[p.stage] ?? p.stage} ${p.done} of ${p.total}`)
+          : el('span', { class: 'summary' }, state === 'by-hand' ? 'done by hand in this run' : s.summary),
       );
     }),
   );
@@ -51,8 +56,8 @@ function cellImage(path, alt, real = false) {
   return path ? el('img', { src: file(path), alt, class: real ? 'real' : '', loading: 'lazy' }) : null;
 }
 
-function cellResult(result, screen) {
-  if (!result) return el('div', { class: 'cell' }, el('div', { class: 'none' }, 'not drawn'));
+function cellResult(result, screen, waiting) {
+  if (!result) return el('div', { class: 'cell' }, el('div', { class: 'none' }, waiting));
   const img = screen === 'device'
     ? cellImage(result.files.jpeg ?? result.files.png, `${screen} picture`, true)
     : cellImage(result.files.png, `${screen} picture`);
@@ -64,24 +69,35 @@ function cellResult(result, screen) {
   return el('div', { class: 'cell' }, img ?? el('div', { class: 'none' }, result.problems.join(', ')), checks, meta);
 }
 
+function figureHeading(f) {
+  const drawn = f.results.web && f.results.device;
+  const ok = drawn && f.results.web.ok && f.results.device.ok;
+  return el('h3', {}, f.title,
+    f.role ? el('span', { class: `role ${f.role}`, title: f.reason ?? '' }, f.role) : '',
+    f.kind ? el('span', { class: 'kind' }, f.kind) : '',
+    drawn ? el('span', { class: `verdict ${ok ? 'ok' : 'bad'}` }, ok ? '✓ passes on both screens' : '✗ fails a check')
+      : f.selected === false ? el('span', { class: 'verdict' }, 'not redrawn') : '');
+}
+
 function drawVisuals(run) {
   const figures = run?.figures ?? [];
   $('#visuals-empty').hidden = figures.length > 0;
-  $('#visuals-run').textContent = run ? `${run.chapter} · ${figures.length} figures` : '';
+  const selected = figures.filter((f) => f.selected !== false).length;
+  $('#visuals-run').textContent = run ? `${run.chapter} · ${figures.length} figures, ${selected} selected` : '';
   $('#figures').replaceChildren(
     ...figures.map((f) => {
-      const by = f.results;
-      const ok = by.web?.ok && by.device?.ok;
-      return el('article', { class: 'figure' },
-        el('h3', {}, f.title, el('span', { class: 'kind' }, f.kind),
-          el('span', { class: `verdict ${ok ? 'ok' : 'bad'}` }, ok ? '✓ passes on both screens' : '✗ fails a check')),
+      const waiting = f.selected === false ? 'not redrawn: decorative' : 'no scene spec yet (Stage 4)';
+      const crops = f.crops.length ? f.crops : f.textbook ? [f.textbook] : [];
+      return el('article', { class: `figure ${f.selected === false ? 'skipped' : ''}`.trim() },
+        figureHeading(f),
         el('div', { class: 'source' }, f.source),
-        el('details', { class: 'spec' }, el('summary', {}, 'scene spec'), el('pre', {}, JSON.stringify(f.spec, null, 2))),
+        f.reason ? el('div', { class: 'reason' }, `Why ${f.role}: ${f.reason}`) : '',
+        f.kind ? el('details', { class: 'spec' }, el('summary', {}, 'scene spec'), el('pre', {}, JSON.stringify(f.spec, null, 2))) : '',
         el('div', { class: 'compare' },
-          el('div', { class: 'cell' }, cellImage(f.textbook, 'textbook figure') ?? el('div', { class: 'none' }, 'no crop')),
+          el('div', { class: 'cell crops' }, ...(crops.length ? crops.map((c) => cellImage(c, 'textbook figure')) : [el('div', { class: 'none' }, 'no crop')])),
           el('div', { class: 'cell' }, cellImage(f.production, 'production picture') ?? el('div', { class: 'none' }, 'not exported yet (Stage 6)')),
-          cellResult(by.web, 'web'),
-          cellResult(by.device, 'device'),
+          cellResult(f.results.web, 'web', waiting),
+          cellResult(f.results.device, 'device', waiting),
         ),
       );
     }),
@@ -89,28 +105,79 @@ function drawVisuals(run) {
 }
 
 // ---------- runs ----------
+let stagesCache = [];
+let runsCache = [];
+let poller = null;
+
 function drawCounts(counts = {}) {
   for (const n of document.querySelectorAll('[data-count]')) n.textContent = counts[n.dataset.count] ?? 0;
 }
 
-function drawRuns(runs, stages) {
-  const picker = $('#run-picker');
-  if (!runs.length) {
-    drawCounts();
-    drawFlow(stages);
-    drawVisuals(null);
-    return;
+function drawRunInfo(run) {
+  const box = $('#run-info');
+  const usage = run?.models?.usage;
+  const parts = [];
+  if (run?.models?.model) {
+    parts.push(el('div', {}, `Model ${run.models.model}` + (run.models.fallback_model ? ` (hard pages: ${run.models.fallback_model})` : '') +
+      ` · prompts ${Object.values(run.models.prompts ?? {}).join(', ')} · ${run.models.pages} pages`));
   }
-  picker.replaceChildren(...runs.map((r) => el('option', { value: r.id }, `${r.chapter} · ${new Date(r.created_at).toLocaleString()}`)));
-  const show = () => {
-    const run = runs.find((r) => r.id === picker.value) ?? runs[0];
-    drawCounts(run.counts);
-    drawFlow(stages, run);
-    drawVisuals(run);
-  };
-  picker.onchange = show;
-  show();
+  if (usage) parts.push(el('div', { class: 'muted' }, `${usage.calls} model calls · ${usage.input_tokens} tokens in, ${usage.output_tokens} out (pages already read are cached and cost nothing)`));
+  for (const note of run?.notes ?? []) parts.push(el('div', {}, note));
+  if (run?.error) parts.push(el('div', { class: 'error' }, `Stopped: ${run.error}`));
+  box.hidden = parts.length === 0;
+  box.replaceChildren(...parts);
 }
+
+function showRun() {
+  const picker = $('#run-picker');
+  const run = runsCache.find((r) => r.id === picker.value) ?? runsCache[0] ?? null;
+  drawCounts(run?.counts);
+  drawFlow(stagesCache, run);
+  drawRunInfo(run);
+  drawVisuals(run);
+}
+
+function drawRuns(runs, keep = null) {
+  runsCache = runs;
+  const picker = $('#run-picker');
+  const chosen = keep ?? picker.value;
+  if (runs.length) {
+    picker.replaceChildren(...runs.map((r) => el('option', { value: r.id },
+      `${r.finished ? '' : '⏳ '}${r.chapter} · ${new Date(r.created_at).toLocaleString()}`)));
+    if (runs.some((r) => r.id === chosen)) picker.value = chosen;
+  }
+  picker.onchange = showRun;
+  showRun();
+  const busy = runs.some((r) => !r.finished);
+  if (busy && !poller) poller = setInterval(refresh, 2000);
+  if (!busy && poller) { clearInterval(poller); poller = null; }
+}
+
+async function refresh(keep = null) {
+  drawRuns(await api('/api/runs'), keep);
+}
+
+$('#upload-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const body = new FormData(form);
+  for (const [k, v] of [...body.entries()]) if (v === '') body.delete(k);
+  const button = form.querySelector('button');
+  button.disabled = true;
+  $('#upload-status').textContent = 'Uploading…';
+  try {
+    const res = await fetch('/api/runs', { method: 'POST', body });
+    const answer = await res.json();
+    if (!res.ok) throw new Error(typeof answer.detail === 'string' ? answer.detail : JSON.stringify(answer.detail));
+    $('#upload-status').textContent = `Started: ${answer.chapter}`;
+    form.reset();
+    await refresh(answer.id);
+  } catch (err) {
+    $('#upload-status').textContent = `Refused: ${err.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 // ---------- theme ----------
 function drawTheme(theme) {
@@ -142,8 +209,9 @@ function drawTheme(theme) {
       api('/api/health'), api('/api/stages'), api('/api/runs'), api('/api/theme'),
     ]);
     $('#health').textContent = `API ${health.status}`;
+    stagesCache = stages;
     drawTheme(theme);
-    drawRuns(runs, stages);
+    drawRuns(runs);
   } catch (err) {
     $('#health').textContent = `API unreachable: ${err.message}`;
   }

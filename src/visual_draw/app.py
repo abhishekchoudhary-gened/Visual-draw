@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
+from visual_draw.chapter import ChapterUpload, create_run, start
 from visual_draw.runs import Run, list_runs
+from visual_draw.settings import Settings, load_settings
 from visual_draw.stages import STAGES, Stage
 from visual_draw.theme import Theme, load_theme
 
@@ -21,7 +25,10 @@ def data_dir() -> Path:
     return Path(os.environ.get("VD_DATA_DIR") or REPO_DIR / "data")
 
 
-def create_app(data: Path | None = None) -> FastAPI:
+MAX_PDF_BYTES = 60 * 2**20
+
+
+def create_app(data: Path | None = None, settings: Settings | None = None, start_runs: bool = True) -> FastAPI:
     root = data or data_dir()
     theme = load_theme()  # a broken theme stops the app at start, not at the first picture
     app = FastAPI(title="Visual-draw", docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -41,6 +48,35 @@ def create_app(data: Path | None = None) -> FastAPI:
     @app.get("/api/runs")
     def get_runs() -> list[Run]:
         return list_runs(root)
+
+    @app.post("/api/runs", status_code=202)
+    async def post_run(
+        pdf: Annotated[UploadFile, File()],
+        book_title: Annotated[str, Form()],
+        subject: Annotated[str, Form()],
+        grade: Annotated[int, Form()],
+        chapter_number: Annotated[int, Form()],
+        chapter_title: Annotated[str, Form()],
+        board: Annotated[str, Form()] = "cbse",
+        publisher: Annotated[str, Form()] = "ncert",
+        first_page: Annotated[int | None, Form()] = None,
+        last_page: Annotated[int | None, Form()] = None,
+    ) -> Run:
+        """Upload a chapter PDF and start its run in the background; poll ``/api/runs`` for progress."""
+        data = await pdf.read()
+        if not data.startswith(b"%PDF") or len(data) > MAX_PDF_BYTES:
+            raise HTTPException(422, f"expected a PDF of at most {MAX_PDF_BYTES // 2**20} MB")
+        try:
+            upload = ChapterUpload(
+                book_title=book_title, board=board, publisher=publisher, subject=subject, grade=grade,
+                chapter_number=chapter_number, chapter_title=chapter_title, first_page=first_page, last_page=last_page,
+            )
+        except ValidationError as exc:
+            raise HTTPException(422, exc.errors(include_url=False, include_context=False)) from exc
+        run = create_run(root, upload, data, pdf.filename or "chapter.pdf")
+        if start_runs:
+            start(root, run.id, settings or load_settings())
+        return run
 
     root.mkdir(parents=True, exist_ok=True)
     app.mount("/files", StaticFiles(directory=root), name="files")

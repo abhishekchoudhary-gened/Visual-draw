@@ -25,8 +25,8 @@ class Stage(BaseModel):
 
 STAGES: tuple[Stage, ...] = (
     Stage(id="upload", label="Upload", by="you", scope="run", summary="A chapter PDF"),
-    Stage(id="extract", label="Extract", by="code", scope="run", summary="Figures and the text around them"),
-    Stage(id="select", label="Select", by="model", scope="run", summary="Which figures are worth redrawing"),
+    Stage(id="extract", label="Extract", by="model", scope="run", summary="Pages read, figures and their text found"),
+    Stage(id="select", label="Select", by="model", scope="run", summary="Each figure's role; all but decorative"),
     Stage(id="spec", label="Scene spec", by="model", scope="figure", summary="What to show, never where"),
     Stage(id="validate", label="Validate", by="code", scope="figure", summary="The spec against the schema"),
     Stage(id="measure", label="Measure text", by="code", scope="figure", summary="Every label, with the theme's font"),

@@ -32,5 +32,5 @@ def test_the_page_is_served(tmp_path):
     assert page.status_code == 200 and "Visual-draw" in page.text
 
 
-def test_only_the_spec_and_selection_call_a_model():
-    assert {s.id for s in STAGES if s.by == "model"} == {"select", "spec"}
+def test_only_extraction_selection_and_the_spec_call_a_model():
+    assert {s.id for s in STAGES if s.by == "model"} == {"extract", "select", "spec"}

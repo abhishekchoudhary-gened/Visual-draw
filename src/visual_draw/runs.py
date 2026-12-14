@@ -45,12 +45,20 @@ class TargetResult(BaseModel):
 class FigureResult(BaseModel):
     id: str
     title: str
-    kind: str
-    """sequence, structure or diagram."""
+    kind: str = ""
+    """sequence, structure or diagram, once it has a spec."""
     source: str
     """Where the textbook prints it, for a person: book and page."""
     stage: StageId
     ok: bool
+    role: str | None = None
+    """What production's role step proposed: teaching, exercise, reference or decorative."""
+    reason: str | None = None
+    selected: bool | None = None
+    """Chosen for redrawing (every role but decorative, as production)."""
+    crops: list[str] = Field(default_factory=list)
+    """The group's textbook crops (paths under the data directory); ``textbook`` is the first."""
+    alt_text: list[str] = Field(default_factory=list)
     spec: dict = Field(default_factory=dict)
     """The scene spec it was drawn from."""
     textbook: str | None = None
@@ -61,6 +69,12 @@ class FigureResult(BaseModel):
     """screen (web, device) -> result."""
 
 
+class Progress(BaseModel):
+    stage: str
+    done: int
+    total: int
+
+
 class Run(BaseModel):
     id: str
     chapter: str
@@ -68,6 +82,15 @@ class Run(BaseModel):
     stage: StageId
     """The stage the run is in now (or finished at)."""
     finished: bool = False
+    progress: Progress | None = None
+    """Within the current stage, e.g. pages read so far."""
+    error: str | None = None
+    """Why the run stopped, when it failed."""
+    source: dict = Field(default_factory=dict)
+    """What was uploaded: book, subject, grade, chapter and pages."""
+    models: dict = Field(default_factory=dict)
+    """The models and prompts used, and the model usage."""
+    notes: list[str] = Field(default_factory=list)
     counts: Counts = Field(default_factory=Counts)
     by_hand: list[StageId] = Field(default_factory=list)
     """Stages a person did instead of the pipeline (hand-written example specs)."""
@@ -82,6 +105,10 @@ def save_run(data_dir: Path, run: Run) -> None:
     path = run_dir(data_dir, run.id) / "run.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(run.model_dump_json(indent=2), encoding="utf-8")
+
+
+def load_run(data_dir: Path, run_id: str) -> Run:
+    return Run.model_validate_json((run_dir(data_dir, run_id) / "run.json").read_text(encoding="utf-8"))
 
 
 def list_runs(data_dir: Path) -> list[Run]:
