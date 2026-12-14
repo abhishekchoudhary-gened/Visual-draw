@@ -12,12 +12,19 @@ from visual_draw.draw.scene import Prim
 from visual_draw.draw.spec import (
     ColourRole,
     CompleteGraph,
+    HexagonalDots,
     Hypercube,
+    KochSnowflake,
+    LibraryShape,
     OddSquare,
     Polygon,
-    LibraryShape,
+    StackedSquares,
+    StackedTriangles,
     TriangularDots,
 )
+
+H = math.sqrt(3) / 2
+"""The height of a unit equilateral triangle."""
 
 DOT_R = 0.22
 """A dot's radius, in a shape's units (its dot pitch or edge length is 1)."""
@@ -28,6 +35,8 @@ class Geometry:
     dots: list[tuple[float, float, ColourRole]] = field(default_factory=list)
     segments: list[tuple[float, float, float, float, ColourRole]] = field(default_factory=list)
     fills: list[tuple[list[tuple[float, float]], ColourRole]] = field(default_factory=list)
+    outlines: list[tuple[list[tuple[float, float]], ColourRole]] = field(default_factory=list)
+    """Closed shapes drawn as a line only, unfilled."""
 
     def bbox(self) -> tuple[float, float, float, float]:
         xs, ys = [], []
@@ -37,7 +46,7 @@ class Geometry:
         for x1, y1, x2, y2, _ in self.segments:
             xs += [x1, x2]
             ys += [y1, y2]
-        for pts, _ in self.fills:
+        for pts, _ in [*self.fills, *self.outlines]:
             xs += [p[0] for p in pts]
             ys += [p[1] for p in pts]
         return min(xs), min(ys), max(xs), max(ys)
@@ -72,6 +81,34 @@ def _hypercube(dim: int, colour: ColourRole, copy: ColourRole) -> Geometry:
     return geo
 
 
+def _koch(steps: int) -> list[tuple[float, float]]:
+    """The snowflake's outline, clockwise from its bottom-left corner (y down: the first triangle points up)."""
+    pts = [(0.0, 0.0), (0.5, -H), (1.0, 0.0)]
+    for _ in range(steps):
+        out = []
+        for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
+            dx, dy = (bx - ax) / 3, (by - ay) / 3
+            p, q = (ax + dx, ay + dy), (ax + 2 * dx, ay + 2 * dy)
+            # the new peak sits outside the side: the side's direction turned 60° away from the shape
+            peak = (p[0] + dx * 0.5 + dy * H, p[1] + dy * 0.5 - dx * H)
+            out += [(ax, ay), p, peak, q]
+        pts = out
+    return pts
+
+
+def _stacked_triangles(n: int, c: ColourRole) -> list[tuple[float, float, float, float, ColourRole]]:
+    """A triangle of side n (apex up, y down) cut by lines parallel to each side into n² unit triangles."""
+    apex, left, right = (n / 2, 0.0), (0.0, n * H), (float(n), n * H)
+    lerp = lambda a, b, t: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)  # noqa: E731
+    segs = []
+    for k in range(n + 1):
+        t = k / n
+        segs.append((*lerp(apex, left, t), *lerp(apex, right, t), c))  # parallel to the base
+        segs.append((*lerp(left, apex, t), *lerp(left, right, t), c))  # parallel to the right side
+        segs.append((*lerp(right, apex, t), *lerp(right, left, t), c))  # parallel to the left side
+    return [s for s in segs if (s[0], s[1]) != (s[2], s[3])]
+
+
 def geometry(shape: LibraryShape) -> Geometry:
     match shape:
         case Polygon(sides=n, colour=c):
@@ -93,6 +130,19 @@ def geometry(shape: LibraryShape) -> Geometry:
             return Geometry(dots=dots, segments=segs)  # type: ignore[arg-type]
         case Hypercube(dim=d, colour=c, copy_colour=cp):
             return _hypercube(d, c, cp)
+        case HexagonalDots(rings=k, colour=c):
+            m = k - 1
+            return Geometry(dots=[
+                (q + r / 2, r * H, c) for r in range(-m, m + 1) for q in range(-m, m + 1) if abs(q + r) <= m
+            ])
+        case StackedSquares(n=n, colour=c):
+            segs = [(0, float(i), float(n), float(i), c) for i in range(n + 1)]
+            segs += [(float(i), 0, float(i), float(n), c) for i in range(n + 1)]
+            return Geometry(segments=segs)  # type: ignore[arg-type]
+        case StackedTriangles(n=n, colour=c):
+            return Geometry(segments=_stacked_triangles(n, c))
+        case KochSnowflake(steps=k, colour=c):
+            return Geometry(outlines=[(_koch(k), c)])
         case _:
             assert_never(shape)
 
@@ -105,6 +155,7 @@ def to_prims(
     x0, y0, _, _ = geo.bbox()
     px = lambda u, v: (x + (u - x0) * scale, y + (v - y0) * scale)  # noqa: E731
     out = [Prim("polygon", colours["ink"], colours[role], line_px, tuple(px(*p) for p in pts)) for pts, role in geo.fills]
+    out += [Prim("polygon", colours[role], None, line_px, tuple(px(*p) for p in pts)) for pts, role in geo.outlines]
     out += [Prim("path", colours[role], None, line_px, (px(a, b), px(c, d))) for a, b, c, d, role in geo.segments]
     r = min(max(DOT_R * scale, dot_px[0]), dot_px[1])
     out += [Prim("dot", None, colours[role], 0, centre=px(u, v), r=r, rough=False) for u, v, role in geo.dots]

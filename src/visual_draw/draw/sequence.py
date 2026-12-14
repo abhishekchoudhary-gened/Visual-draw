@@ -84,6 +84,13 @@ def compile_sequence(fig: Sequence, fr: Frame, target: Target, theme: Theme, sce
             unit = min(box.w / gw, box.h / gh)
             scene.prims += to_prims(geos[i], box.x, box.y, unit, theme.colours, line, dot)
             scene.blocks.append((f"item {i + 1}", box))
+            g = geos[i]
+            if fig.same_scale:
+                if len(g.dots) + len(g.segments) + len(g.fills) + len(g.outlines) > 1:  # a lone dot has no unit
+                    scene.smallest_unit_px = min(unit, scene.smallest_unit_px or unit)
+            else:
+                side = max(box.w, box.h)
+                scene.smallest_shape_px = min(side, scene.smallest_shape_px or side)
             if labels[i]:
                 lb = labels[i]
                 scene.texts.append(PlacedText(Box(x + (cell - lb.width) / 2, base + gap_label, lb.width, lb.height), lb, "label"))

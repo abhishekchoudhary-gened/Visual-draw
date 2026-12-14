@@ -205,6 +205,45 @@
       "title": "Edge",
       "type": "object"
     },
+    "HexagonalDots": {
+      "additionalProperties": false,
+      "description": "Centred hexagonal dots: one dot, then ``rings`` - 1 hexagonal rings around it (1, 7, 19, 37\u2026).",
+      "properties": {
+        "kind": {
+          "const": "hexagonal_dots",
+          "default": "hexagonal_dots",
+          "title": "Kind",
+          "type": "string"
+        },
+        "rings": {
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Rings",
+          "type": "integer"
+        },
+        "colour": {
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rings",
+        "colour"
+      ],
+      "title": "HexagonalDots",
+      "type": "object"
+    },
     "Hypercube": {
       "additionalProperties": false,
       "description": "A point (0), segment (1), square (2), cube (3) or 4-D cube (4), each made of two copies of the one before.",
@@ -267,9 +306,13 @@
           "discriminator": {
             "mapping": {
               "complete_graph": "#/$defs/CompleteGraph",
+              "hexagonal_dots": "#/$defs/HexagonalDots",
               "hypercube": "#/$defs/Hypercube",
+              "koch_snowflake": "#/$defs/KochSnowflake",
               "odd_square": "#/$defs/OddSquare",
               "polygon": "#/$defs/Polygon",
+              "stacked_squares": "#/$defs/StackedSquares",
+              "stacked_triangles": "#/$defs/StackedTriangles",
               "triangular_dots": "#/$defs/TriangularDots"
             },
             "propertyName": "kind"
@@ -289,6 +332,18 @@
             },
             {
               "$ref": "#/$defs/Hypercube"
+            },
+            {
+              "$ref": "#/$defs/HexagonalDots"
+            },
+            {
+              "$ref": "#/$defs/StackedSquares"
+            },
+            {
+              "$ref": "#/$defs/StackedTriangles"
+            },
+            {
+              "$ref": "#/$defs/KochSnowflake"
             }
           ],
           "title": "Shape"
@@ -311,6 +366,45 @@
         "shape"
       ],
       "title": "Item",
+      "type": "object"
+    },
+    "KochSnowflake": {
+      "additionalProperties": false,
+      "description": "The Koch snowflake after ``steps`` steps: 0 is a triangle, each step replaces every side's middle third with two\nsides of a smaller triangle pointing out.",
+      "properties": {
+        "kind": {
+          "const": "koch_snowflake",
+          "default": "koch_snowflake",
+          "title": "Kind",
+          "type": "string"
+        },
+        "steps": {
+          "maximum": 4,
+          "minimum": 0,
+          "title": "Steps",
+          "type": "integer"
+        },
+        "colour": {
+          "default": "ink",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "title": "KochSnowflake",
       "type": "object"
     },
     "Node": {
@@ -413,6 +507,77 @@
         "n"
       ],
       "title": "OddSquare",
+      "type": "object"
+    },
+    "Panel": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "figure": {
+          "discriminator": {
+            "mapping": {
+              "diagram": "#/$defs/Diagram",
+              "sequence": "#/$defs/Sequence",
+              "structure": "#/$defs/Structure"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Sequence"
+            },
+            {
+              "$ref": "#/$defs/Structure"
+            },
+            {
+              "$ref": "#/$defs/Diagram"
+            }
+          ],
+          "title": "Figure"
+        }
+      },
+      "required": [
+        "figure"
+      ],
+      "title": "Panel",
+      "type": "object"
+    },
+    "Panels": {
+      "additionalProperties": false,
+      "description": "Several figures printed together (a table of examples, a labelled set): one band each, top to bottom. On a screen\ntoo small to show them all readably, each panel becomes a picture of its own.",
+      "properties": {
+        "kind": {
+          "const": "panels",
+          "default": "panels",
+          "title": "Kind",
+          "type": "string"
+        },
+        "panels": {
+          "items": {
+            "$ref": "#/$defs/Panel"
+          },
+          "maxItems": 8,
+          "minItems": 2,
+          "title": "Panels",
+          "type": "array"
+        }
+      },
+      "required": [
+        "panels"
+      ],
+      "title": "Panels",
       "type": "object"
     },
     "Part": {
@@ -743,6 +908,84 @@
       "title": "Source",
       "type": "object"
     },
+    "StackedSquares": {
+      "additionalProperties": false,
+      "description": "An ``n``\u00d7``n`` square made of unit squares (1, 4, 9, 16\u2026 small squares).",
+      "properties": {
+        "kind": {
+          "const": "stacked_squares",
+          "default": "stacked_squares",
+          "title": "Kind",
+          "type": "string"
+        },
+        "n": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "N",
+          "type": "integer"
+        },
+        "colour": {
+          "default": "ink",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "n"
+      ],
+      "title": "StackedSquares",
+      "type": "object"
+    },
+    "StackedTriangles": {
+      "additionalProperties": false,
+      "description": "A triangle of side ``n`` made of unit triangles (1, 4, 9, 16\u2026 small triangles).",
+      "properties": {
+        "kind": {
+          "const": "stacked_triangles",
+          "default": "stacked_triangles",
+          "title": "Kind",
+          "type": "string"
+        },
+        "n": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "N",
+          "type": "integer"
+        },
+        "colour": {
+          "default": "ink",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad"
+          ],
+          "title": "Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "n"
+      ],
+      "title": "StackedTriangles",
+      "type": "object"
+    },
     "Structure": {
       "additionalProperties": false,
       "properties": {
@@ -863,6 +1106,7 @@
         "mapping": {
           "crop": "#/$defs/Crop",
           "diagram": "#/$defs/Diagram",
+          "panels": "#/$defs/Panels",
           "sequence": "#/$defs/Sequence",
           "structure": "#/$defs/Structure"
         },
@@ -877,6 +1121,9 @@
         },
         {
           "$ref": "#/$defs/Diagram"
+        },
+        {
+          "$ref": "#/$defs/Panels"
         },
         {
           "$ref": "#/$defs/Crop"

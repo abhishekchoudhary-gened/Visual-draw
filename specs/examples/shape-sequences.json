@@ -1,0 +1,253 @@
+{
+  "version": "scene-spec/1",
+  "id": "shape-sequences",
+  "title": "Table 3: Examples of shape sequences",
+  "figure": {
+    "kind": "panels",
+    "panels": [
+      {
+        "label": "Regular Polygons",
+        "figure": {
+          "kind": "sequence",
+          "same_scale": false,
+          "items": [
+            {
+              "shape": {
+                "kind": "polygon",
+                "sides": 3,
+                "colour": "bad"
+              },
+              "label": "Triangle"
+            },
+            {
+              "shape": {
+                "kind": "polygon",
+                "sides": 4,
+                "colour": "a"
+              },
+              "label": "Quadrilateral"
+            },
+            {
+              "shape": {
+                "kind": "polygon",
+                "sides": 5,
+                "colour": "highlight"
+              },
+              "label": "Pentagon"
+            },
+            {
+              "shape": {
+                "kind": "polygon",
+                "sides": 6,
+                "colour": "c"
+              },
+              "label": "Hexagon"
+            },
+            {
+              "shape": {
+                "kind": "polygon",
+                "sides": 7,
+                "colour": "b"
+              },
+              "label": "Heptagon"
+            },
+            {
+              "shape": {
+                "kind": "polygon",
+                "sides": 8,
+                "colour": "d"
+              },
+              "label": "Octagon"
+            },
+            {
+              "shape": {
+                "kind": "polygon",
+                "sides": 9,
+                "colour": "good"
+              },
+              "label": "Nonagon"
+            },
+            {
+              "shape": {
+                "kind": "polygon",
+                "sides": 10,
+                "colour": "a"
+              },
+              "label": "Decagon"
+            }
+          ]
+        }
+      },
+      {
+        "label": "Complete Graphs",
+        "figure": {
+          "kind": "sequence",
+          "same_scale": false,
+          "items": [
+            {
+              "shape": {
+                "kind": "complete_graph",
+                "n": 2
+              },
+              "label": "K2"
+            },
+            {
+              "shape": {
+                "kind": "complete_graph",
+                "n": 3
+              },
+              "label": "K3"
+            },
+            {
+              "shape": {
+                "kind": "complete_graph",
+                "n": 4
+              },
+              "label": "K4"
+            },
+            {
+              "shape": {
+                "kind": "complete_graph",
+                "n": 5
+              },
+              "label": "K5"
+            },
+            {
+              "shape": {
+                "kind": "complete_graph",
+                "n": 6
+              },
+              "label": "K6"
+            }
+          ]
+        }
+      },
+      {
+        "label": "Stacked Squares",
+        "figure": {
+          "kind": "sequence",
+          "items": [
+            {
+              "shape": {
+                "kind": "stacked_squares",
+                "n": 1
+              }
+            },
+            {
+              "shape": {
+                "kind": "stacked_squares",
+                "n": 2
+              }
+            },
+            {
+              "shape": {
+                "kind": "stacked_squares",
+                "n": 3
+              }
+            },
+            {
+              "shape": {
+                "kind": "stacked_squares",
+                "n": 4
+              }
+            },
+            {
+              "shape": {
+                "kind": "stacked_squares",
+                "n": 5
+              }
+            }
+          ]
+        }
+      },
+      {
+        "label": "Stacked Triangles",
+        "figure": {
+          "kind": "sequence",
+          "items": [
+            {
+              "shape": {
+                "kind": "stacked_triangles",
+                "n": 1
+              }
+            },
+            {
+              "shape": {
+                "kind": "stacked_triangles",
+                "n": 2
+              }
+            },
+            {
+              "shape": {
+                "kind": "stacked_triangles",
+                "n": 3
+              }
+            },
+            {
+              "shape": {
+                "kind": "stacked_triangles",
+                "n": 4
+              }
+            },
+            {
+              "shape": {
+                "kind": "stacked_triangles",
+                "n": 5
+              }
+            }
+          ]
+        }
+      },
+      {
+        "label": "Koch Snowflake",
+        "figure": {
+          "kind": "sequence",
+          "same_scale": false,
+          "items": [
+            {
+              "shape": {
+                "kind": "koch_snowflake",
+                "steps": 0
+              }
+            },
+            {
+              "shape": {
+                "kind": "koch_snowflake",
+                "steps": 1
+              }
+            },
+            {
+              "shape": {
+                "kind": "koch_snowflake",
+                "steps": 2
+              }
+            },
+            {
+              "shape": {
+                "kind": "koch_snowflake",
+                "steps": 3
+              }
+            },
+            {
+              "shape": {
+                "kind": "koch_snowflake",
+                "steps": 4
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "source": {
+    "book": "NCERT Ganita Prakash, Grade 6, Chapter 1 (Patterns in Mathematics), Reprint 2026-27",
+    "pdf": "Maths.pdf",
+    "pdf_page": 10,
+    "crop": [
+      0.169,
+      0.157,
+      0.881,
+      0.878
+    ]
+  }
+}

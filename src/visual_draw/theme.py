@@ -58,6 +58,10 @@ class Target(_Frozen):
     """The smallest text's line box, as production measures it. Loose: Kalam's line box is ~1.6x its font size."""
     min_font_px: float = Field(gt=0)
     """The smallest font size allowed: the stricter rule, so text shrunk to fit a screen cannot slip through."""
+    min_shape_px: float = Field(gt=0)
+    """The smallest a shape drawn on its own scale may be (its longer side): a polygon, a complete graph."""
+    min_unit_px: float = Field(gt=0)
+    """The smallest one unit of a growing sequence may be: one small square, one dot spacing."""
     align: int = 1
     """The image's sides are whole multiples of this (the device's hardware JPEG decoder needs 16 px blocks)."""
     jpeg_quality: int | None = None

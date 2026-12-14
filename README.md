@@ -27,7 +27,7 @@ with the backend's own code and prompts (`bridge/extract_figures.py`, run inside
 Gemini on Vertex, with your own `gcloud auth application-default login`. Models, project and the backend's folder can be
 changed with `VD_MODEL`, `VD_KEY_MODEL`, `VD_SPEC_MODEL`, `VD_GCP_PROJECT`, `VD_GCP_LOCATION` and `VD_BACKEND_DIR`.
 After selection, the model writes each figure's scene spec (`bridge/write_specs.py`, prompt
-`src/visual_draw/prompts/scene_spec_v2.md`) and every figure is drawn and checked; `uv run vd draw <run id>` does this
+`src/visual_draw/prompts/scene_spec_v3.md`) and every figure is drawn and checked; `uv run vd draw <run id>` does this
 for a run that stopped at selection.
 
 ```bash
@@ -47,7 +47,7 @@ with no browser: the same spec always gives the same pixels.
 |---|---|
 | Spec | Scene spec v1 (`src/visual_draw/draw/spec.py`; JSON Schema in `schema/`, refreshed by `uv run vd schema`) |
 | Measure text | HarfBuzz (`uharfbuzz`) with the theme's font file |
-| Layout | By kind: `sequence` code grid; `structure` ELK (`layout/elk.mjs`); `diagram` parts as given, Penrose places the callouts (`layout/penrose.mjs`) |
+| Layout | By kind: `sequence` code grid; `structure` ELK (`layout/elk.mjs`); `diagram` parts as given, Penrose places the callouts (`layout/penrose.mjs`); `panels` one band each, or one page each when they do not fit; `crop` the textbook picture, fitted |
 | Crayon look | rough.js (`layout/paint.mjs`), seeded |
 | Render | resvg (`resvg-py`), theme fonts only, system fonts off |
 | Device export | Pillow: baseline JPEG, 4:2:0, whole 16 px blocks |
@@ -67,7 +67,7 @@ with no browser: the same spec always gives the same pixels.
 | 1 | Renderer spike: 5 hand-written specs through Penrose and resvg, both screens (go/no-go) | done: **go**, see [findings](docs/stage-1-findings.md) |
 | 2 | Spec schema and compiler (Penrose, Vega-Lite, ELK/D2) | done: 7 of 7 real figures pass, see [findings](docs/stage-2-findings.md); Vega-Lite waits for a real chart |
 | 3 | PDF upload, figure extraction (the backend's own code), selection | done: upload, live progress, roles; see [findings](docs/stage-3-findings.md) |
-| 4 | The model writes the spec | done: draw or keep the textbook picture; see [findings](docs/stage-4-findings.md) |
+| 4 | The model writes the spec | done: draw or keep the textbook picture; see [findings](docs/stage-4-findings.md); multi-panel figures: [findings](docs/stage-4b-panels-findings.md) |
 | 5 | UI: run progress and side-by-side pictures | |
 | 6 | Comparison with production and a report | |
 

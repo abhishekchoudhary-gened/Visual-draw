@@ -12,7 +12,8 @@ import pypdfium2
 
 from visual_draw.draw.pipeline import TargetName, draw
 from visual_draw.draw.spec import SceneSpec
-from visual_draw.runs import CheckResult, Counts, FigureResult, Run, TargetResult, run_dir, save_run
+from visual_draw.results import save_drawn
+from visual_draw.runs import Counts, FigureResult, Run, run_dir, save_run
 from visual_draw.theme import load_theme
 
 SPECS_DIR = Path(__file__).resolve().parents[2] / "specs" / "examples"
@@ -44,19 +45,7 @@ def run_examples(pdf_dir: Path, data_dir: Path) -> Run:
         fig_dir = root / spec.id
         fig_dir.mkdir(parents=True, exist_ok=True)
         has_crop = crop(pdf_dir / spec.source.pdf, spec, fig_dir / "textbook.png")
-        results: dict[str, TargetResult] = {}
-        for name in TARGETS:
-            drawn = draw(spec, name, theme)
-            files: dict[str, str] = {}
-            for fmt, data in (("svg", drawn.svg.encode()), ("png", drawn.png), ("jpeg", drawn.jpeg)):
-                if data:
-                    path = fig_dir / f"{name}.{'jpg' if fmt == 'jpeg' else fmt}"
-                    path.write_bytes(data)
-                    files[fmt] = str(path.relative_to(data_dir))
-            results[name] = TargetResult(
-                ok=drawn.ok, problems=drawn.problems, files=files, engine=drawn.engine, rows=drawn.rows,
-                solver_ms=drawn.solver_ms, checks=[CheckResult(name=c.name, ok=c.ok, detail=c.detail) for c in drawn.checks],
-            )
+        results = {name: save_drawn(draw(spec, name, theme), fig_dir, data_dir) for name in TARGETS}
         figures.append(
             FigureResult(
                 id=spec.id, title=spec.title, kind=spec.figure.kind, spec=spec.model_dump(mode="json"),

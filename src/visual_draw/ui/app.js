@@ -58,9 +58,13 @@ function cellImage(path, alt, real = false) {
 
 function cellResult(result, screen, waiting) {
   if (!result) return el('div', { class: 'cell' }, el('div', { class: 'none' }, waiting));
-  const img = screen === 'device'
-    ? cellImage(result.files.jpeg ?? result.files.png, `${screen} picture`, true)
-    : cellImage(result.files.png, `${screen} picture`);
+  const pages = result.pages?.length ? result.pages : [result.files];
+  const imgs = pages.map((files, i) => screen === 'device'
+    ? cellImage(files.jpeg ?? files.png, `${screen} picture, page ${i + 1}`, true)
+    : cellImage(files.png, `${screen} picture, page ${i + 1}`)).filter(Boolean);
+  const img = imgs.length ? el('div', { class: 'pages' },
+    ...(imgs.length > 1 ? [el('div', { class: 'meta' }, `${imgs.length} pages: the panels do not fit one picture readably`)] : []),
+    ...imgs) : null;
   const checks = el('ul', { class: 'checks' },
     ...result.checks.map((c) => el('li', { class: c.ok ? 'pass' : 'fail', title: c.detail }, c.name)));
   const meta = el('div', { class: 'meta' },

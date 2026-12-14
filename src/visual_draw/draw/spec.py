@@ -1,11 +1,13 @@
 """Scene spec v1: what a figure shows, never where it goes on a screen, how big it is or which font or colour it uses.
 
-A figure is one of three kinds, each laid out by its own engine:
+A figure is one of these kinds, each laid out by its own engine:
 
 - ``sequence``: items in reading order, each a shape from the library with a label under it (code layout).
 - ``structure``: boxes joined by arrows, such as a flowchart or a tree (ELK layout).
 - ``diagram``: a drawing made of parts, with labels pointing at them (the parts are drawn as given, Penrose places the
   labels).
+- ``panels``: several of the above printed together, one band each.
+- ``crop``: the textbook's own picture, fitted to the screen (never chosen by a model's spec, set by code).
 
 A spec names colour *roles* (``a``, ``highlight``…), never a colour. A diagram's part geometry is in its own abstract
 units (the shape of a kite is content); where it lands on a screen and how big, and where every label goes, are
@@ -73,8 +75,43 @@ class Hypercube(_Spec):
     """The second copy's colour."""
 
 
+class HexagonalDots(_Spec):
+    """Centred hexagonal dots: one dot, then ``rings`` - 1 hexagonal rings around it (1, 7, 19, 37…)."""
+
+    kind: Literal["hexagonal_dots"] = "hexagonal_dots"
+    rings: int = Field(ge=1, le=6)
+    colour: ColourRole
+
+
+class StackedSquares(_Spec):
+    """An ``n``×``n`` square made of unit squares (1, 4, 9, 16… small squares)."""
+
+    kind: Literal["stacked_squares"] = "stacked_squares"
+    n: int = Field(ge=1, le=8)
+    colour: ColourRole = "ink"
+
+
+class StackedTriangles(_Spec):
+    """A triangle of side ``n`` made of unit triangles (1, 4, 9, 16… small triangles)."""
+
+    kind: Literal["stacked_triangles"] = "stacked_triangles"
+    n: int = Field(ge=1, le=8)
+    colour: ColourRole = "ink"
+
+
+class KochSnowflake(_Spec):
+    """The Koch snowflake after ``steps`` steps: 0 is a triangle, each step replaces every side's middle third with two
+    sides of a smaller triangle pointing out."""
+
+    kind: Literal["koch_snowflake"] = "koch_snowflake"
+    steps: int = Field(ge=0, le=4)
+    colour: ColourRole = "ink"
+
+
 LibraryShape = Annotated[
-    Polygon | CompleteGraph | TriangularDots | OddSquare | Hypercube, Field(discriminator="kind")
+    Polygon | CompleteGraph | TriangularDots | OddSquare | Hypercube | HexagonalDots | StackedSquares
+    | StackedTriangles | KochSnowflake,
+    Field(discriminator="kind"),
 ]
 
 
@@ -198,8 +235,25 @@ class Crop(_Spec):
     """The picture has printed words or numbers in it, which must stay readable once it is shrunk."""
 
 
-Figure = Annotated[Sequence | Structure | Diagram | Crop, Field(discriminator="kind")]
-DrawnFigure = Annotated[Sequence | Structure | Diagram, Field(discriminator="kind")]
+SubFigure = Annotated[Sequence | Structure | Diagram, Field(discriminator="kind")]
+
+
+class Panel(_Spec):
+    label: str | None = Field(default=None, max_length=40)
+    """The panel's printed name, such as a table row's label."""
+    figure: SubFigure
+
+
+class Panels(_Spec):
+    """Several figures printed together (a table of examples, a labelled set): one band each, top to bottom. On a screen
+    too small to show them all readably, each panel becomes a picture of its own."""
+
+    kind: Literal["panels"] = "panels"
+    panels: tuple[Panel, ...] = Field(min_length=2, max_length=8)
+
+
+Figure = Annotated[Sequence | Structure | Diagram | Panels | Crop, Field(discriminator="kind")]
+DrawnFigure = Annotated[Sequence | Structure | Diagram | Panels, Field(discriminator="kind")]
 
 
 # ---------- the spec ----------

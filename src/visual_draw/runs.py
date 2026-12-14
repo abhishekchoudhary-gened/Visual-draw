@@ -36,7 +36,9 @@ class TargetResult(BaseModel):
     problems: list[str] = Field(default_factory=list)
     checks: list[CheckResult] = Field(default_factory=list)
     files: dict[str, str] = Field(default_factory=dict)
-    """format (svg, png, jpeg) -> path under the data directory."""
+    """format (svg, png, jpeg) -> path under the data directory, for the first (usually only) page."""
+    pages: list[dict[str, str]] = Field(default_factory=list)
+    """Every page's files, when panels did not fit this screen as one picture."""
     engine: str = ""
     rows: int = 0
     solver_ms: float = 0

@@ -12,11 +12,12 @@ from PIL import Image
 from visual_draw.draw.pipeline import draw
 from visual_draw.draw.spec import Crop, SceneSpec, Source, SpecReply
 from visual_draw.extract import ExtractError, write_specs
-from visual_draw.runs import CheckResult, FigureResult, Progress, Run, TargetResult, load_run, run_dir
+from visual_draw.results import save_drawn
+from visual_draw.runs import FigureResult, Progress, Run, load_run, run_dir
 from visual_draw.settings import Settings
 from visual_draw.theme import load_theme
 
-PROMPT = Path(__file__).parent / "prompts" / "scene_spec_v2.md"
+PROMPT = Path(__file__).parent / "prompts" / "scene_spec_v3.md"
 GAP_PX = 24
 
 
@@ -107,19 +108,7 @@ def _draw_one(f: FigureResult, answer: dict, group: dict, run: Run, root: Path, 
     spec_id = "".join(ch if ch.isalnum() else "-" for ch in f.id.lower()).strip("-")
     spec = SceneSpec(id=spec_id, title=reply.title, caption=reply.caption, figure=figure, source=_source(run, group))
     (fig_dir / "spec.json").write_text(spec.model_dump_json(indent=2), encoding="utf-8")
-    results: dict[str, TargetResult] = {}
-    for name in ("web", "device"):
-        drawn = draw(spec, name, theme)
-        files: dict[str, str] = {}
-        for fmt, data in (("svg", drawn.svg.encode()), ("png", drawn.png), ("jpeg", drawn.jpeg)):
-            if data:
-                path = fig_dir / f"{name}.{'jpg' if fmt == 'jpeg' else fmt}"
-                path.write_bytes(data)
-                files[fmt] = str(path.relative_to(data_dir))
-        results[name] = TargetResult(
-            ok=drawn.ok, problems=drawn.problems, files=files, engine=drawn.engine, rows=drawn.rows,
-            solver_ms=drawn.solver_ms, checks=[CheckResult(name=c.name, ok=c.ok, detail=c.detail) for c in drawn.checks],
-        )
+    results = {name: save_drawn(draw(spec, name, theme), fig_dir, data_dir) for name in ("web", "device")}
     return f.model_copy(update={
         "stage": "checks", "ok": all(r.ok for r in results.values()), "kind": spec.figure.kind,
         "spec": spec.model_dump(mode="json"), "results": results, "decision": reply.decision,

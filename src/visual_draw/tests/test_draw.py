@@ -12,7 +12,7 @@ from visual_draw.draw.node import LAYOUT_DIR
 from visual_draw.draw.pipeline import draw
 from visual_draw.draw.scene import Box, PlacedText, Scene, segment_hits_box
 from visual_draw.draw.shapes import _regular, geometry
-from visual_draw.draw.spec import Polygon, SceneSpec
+from visual_draw.draw.spec import KochSnowflake, Polygon, SceneSpec
 from visual_draw.examples import load_specs
 from visual_draw.theme import load_theme
 
@@ -25,8 +25,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def test_the_examples_cover_every_kind():
-    assert {s.figure.kind for s in SPECS} == {"sequence", "structure", "diagram"}
+def test_the_examples_cover_every_kind_a_model_can_write():
+    assert {s.figure.kind for s in SPECS} == {"sequence", "structure", "diagram", "panels"}
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.id)
@@ -36,7 +36,7 @@ def test_every_example_passes_every_check_on_both_screens(spec, screen):
     assert drawn.ok, [(c.name, c.detail) for c in drawn.checks if not c.ok] or drawn.error
     assert {c.name for c in drawn.checks} == {
         "text-bounds", "text-overlap", "block-overlap", "text-size", "text-on-drawing", "leader-crossing", "picture-text",
-        "repeatable",
+        "shape-size", "repeatable",
     }
 
 
@@ -153,3 +153,36 @@ def test_the_model_reply_must_match_its_decision():
             {"decision": "draw", "why": "w", "title": "t", "caption": None, "has_text": False,
              "figure": json.dumps({"kind": "sequence", "items": [{"shape": {"kind": "star"}}]})}
         )
+
+
+def test_the_new_library_shapes_have_the_right_counts():
+    from visual_draw.draw.spec import HexagonalDots, StackedSquares, StackedTriangles
+
+    assert [len(geometry(HexagonalDots(rings=k, colour="a")).dots) for k in (1, 2, 3, 4)] == [1, 7, 19, 37]
+    assert [len(geometry(KochSnowflake(steps=k)).outlines[0][0]) for k in range(4)] == [3, 12, 48, 192]
+    assert len(geometry(StackedSquares(n=3)).segments) == 8  # 4 lines each way
+    assert len(geometry(StackedTriangles(n=3)).segments) == 9  # 3 lines in each of 3 directions
+
+
+def test_a_koch_snowflakes_new_points_face_outward():
+    pts = geometry(KochSnowflake(steps=1)).outlines[0][0]
+    cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    dist = lambda p: ((p[0] - cx) ** 2 + (p[1] - cy) ** 2) ** 0.5  # noqa: E731
+    corners, peaks = pts[0::4], pts[2::4]
+    assert min(dist(p) for p in peaks) > max(dist(p) for p in pts[1::4])  # a peak is farther out than a side's third
+    assert len(corners) == len(peaks) == 3
+
+
+def test_panels_that_do_not_fit_become_one_page_each_and_each_is_checked():
+    table = next(s for s in SPECS if s.id == "shape-sequences")
+    drawn = draw(table, "device", load_theme())
+    assert len(drawn.pages) == 5 and drawn.ok
+    assert all(p.jpeg for p in drawn.pages)
+
+
+def test_a_growing_sequence_is_judged_by_its_unit_and_a_shape_by_its_size():
+    theme = load_theme()
+    squares = next(s for s in SPECS if s.id == "shape-sequences").figure.panels[2].figure
+    spec = SceneSpec.model_validate(_spec(squares.model_dump()))
+    detail = next(c.detail for c in draw(spec, "device", theme).checks if c.name == "shape-size")
+    assert detail.startswith("smallest unit")

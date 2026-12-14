@@ -10,6 +10,8 @@ like production's render checks, so results compare.
   fill is not ink; its outline and any line are.
 - ``leader-crossing``: a callout's arrow running through another label.
 - ``picture-text``: printed text inside a textbook crop shrunk below the minimum font size (an estimate).
+- ``shape-size``: a shape drawn on its own scale too small to make out, or one unit of a growing sequence (a square, a
+  dot spacing) too small to see.
 ``repeatable`` (the same spec gives the same bytes) is checked by the pipeline, which draws twice.
 """
 
@@ -78,7 +80,21 @@ def check(scene: Scene, target: Target, png_without_text: bytes) -> list[Check]:
         Check("text-on-drawing", not inked, "; ".join(inked) or "no text sits on the drawing"),
         Check("leader-crossing", not crossings, "; ".join(crossings) or "no arrow runs through another label"),
         _picture_text(scene, target),
+        _shape_size(scene, target),
     ]
+
+
+def _shape_size(scene: Scene, target: Target) -> Check:
+    problems, seen = [], []
+    if scene.smallest_shape_px is not None:
+        seen.append(f"smallest shape {scene.smallest_shape_px:.0f} px (minimum {target.min_shape_px:g})")
+        if scene.smallest_shape_px < target.min_shape_px:
+            problems.append(seen[-1])
+    if scene.smallest_unit_px is not None:
+        seen.append(f"smallest unit {scene.smallest_unit_px:.0f} px (minimum {target.min_unit_px:g})")
+        if scene.smallest_unit_px < target.min_unit_px:
+            problems.append(seen[-1])
+    return Check("shape-size", not problems, "; ".join(problems or seen) or "no sequence items")
 
 
 def _picture_text(scene: Scene, target: Target) -> Check:

@@ -74,6 +74,10 @@ class Scene:
     engine: str = ""
     rows: int = 0
     solver_ms: float = 0
+    smallest_shape_px: float | None = None
+    """The smallest shape drawn on its own scale (its longer side)."""
+    smallest_unit_px: float | None = None
+    """The smallest unit of a growing sequence (one square, one dot spacing)."""
     picture_text_px: float | None = None
     """For a textbook crop with printed text in it: about how tall that text is once fitted."""
 

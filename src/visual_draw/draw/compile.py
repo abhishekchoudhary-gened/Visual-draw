@@ -1,28 +1,62 @@
-"""The compiler: a scene spec and a target in, a laid-out scene out. The frame (title, caption) is shared; the figure's
-kind picks its layout engine. No kind or figure is special-cased beyond this dispatch.
+"""The compiler: a scene spec and a target in, laid-out scenes out. The frame (title, caption) is shared; the figure's
+kind picks its layout engine. Panels that cannot all be shown readably on a screen become one scene per panel (pages).
 """
 
 from __future__ import annotations
 
 from visual_draw.draw.crop import compile_crop
 from visual_draw.draw.diagram import compile_diagram
-from visual_draw.draw.scene import Scene, frame
-from visual_draw.draw.sequence import compile_sequence
-from visual_draw.draw.spec import Crop, Diagram, SceneSpec, Sequence, Structure
+from visual_draw.draw.panels import compile_panels
+from visual_draw.draw.scene import Frame, Scene, frame
+from visual_draw.draw.sequence import DoesNotFit, compile_sequence
+from visual_draw.draw.spec import Crop, Diagram, Panels, SceneSpec, Sequence, Structure
 from visual_draw.draw.structure import compile_structure
 from visual_draw.theme import Target, Theme
 
 
-def compile_scene(spec: SceneSpec, target: Target, theme: Theme) -> Scene:
-    fr = frame(spec.title, spec.caption, target)
-    scene = Scene(target.width, target.height, texts=list(fr.texts))
-    match spec.figure:
-        case Sequence() as fig:
+def _compile_one(fig, fr: Frame, target: Target, theme: Theme, scene: Scene) -> None:
+    match fig:
+        case Sequence():
             compile_sequence(fig, fr, target, theme, scene)
-        case Structure() as fig:
+        case Structure():
             compile_structure(fig, fr, target, theme, scene)
-        case Diagram() as fig:
+        case Diagram():
             compile_diagram(fig, fr, target, theme, scene)
-        case Crop() as fig:
+        case Panels():
+            compile_panels(fig, fr, target, theme, scene, _compile_one)
+        case Crop():
             compile_crop(fig, fr, target, theme, scene)
+
+
+def _scene(title: str, caption: str | None, fig, target: Target, theme: Theme) -> Scene:
+    fr = frame(title, caption, target)
+    scene = Scene(target.width, target.height, texts=list(fr.texts))
+    _compile_one(fig, fr, target, theme, scene)
     return scene
+
+
+def _readable(scene: Scene, target: Target) -> bool:
+    small = (scene.smallest_shape_px or target.min_shape_px) < target.min_shape_px or (
+        scene.smallest_unit_px or target.min_unit_px) < target.min_unit_px
+    tiny_text = any(t.text.size_px < target.min_font_px for t in scene.texts)
+    return not small and not tiny_text
+
+
+def compile_scenes(spec: SceneSpec, target: Target, theme: Theme) -> list[Scene]:
+    """One scene, or for panels that do not fit readably, one per panel, titled with its place ("2 of 5")."""
+    if not isinstance(spec.figure, Panels):
+        return [_scene(spec.title, spec.caption, spec.figure, target, theme)]
+    try:
+        whole = _scene(spec.title, spec.caption, spec.figure, target, theme)
+        if _readable(whole, target):
+            return [whole]
+    except DoesNotFit:
+        pass
+    n = len(spec.figure.panels)
+    pages = []
+    for i, panel in enumerate(spec.figure.panels, start=1):
+        title = panel.label or spec.title
+        page = _scene(title, f"{spec.title}, {i} of {n}", panel.figure, target, theme)
+        page.engine = f"panels: page {i} of {n}, {page.engine}"
+        pages.append(page)
+    return pages
