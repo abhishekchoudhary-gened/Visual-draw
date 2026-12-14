@@ -28,7 +28,7 @@ def _job(p: Prim) -> dict:
 
 def _shapes(scene: Scene, target: Target, theme: Theme) -> list[str]:
     """Every prim as SVG, in order. Dots stay exact circles; the rest go through rough.js in one worker call."""
-    roughened = [p for p in scene.prims if p.kind != "dot"]
+    roughened = [p for p in scene.prims if p.kind not in ("dot", "image")]
     c = target.crayon
     style = {"roughness": c.roughness, "fillStyle": c.fill_style, "hachureGap": c.hachure_gap, "seed": theme.seed}
     paths = iter(call("paint.mjs", {"style": style, "prims": [_job(p) for p in roughened]})["paths"]) if roughened else iter(())
@@ -36,6 +36,12 @@ def _shapes(scene: Scene, target: Target, theme: Theme) -> list[str]:
     for p in scene.prims:
         if p.kind == "dot":
             out.append(f'<circle cx="{p.centre[0]:.2f}" cy="{p.centre[1]:.2f}" r="{p.r:.2f}" fill="{p.fill}"/>')
+            continue
+        if p.kind == "image" and p.rect:
+            out.append(
+                f'<image x="{p.rect.x:.2f}" y="{p.rect.y:.2f}" width="{p.rect.w:.2f}" height="{p.rect.h:.2f}" '
+                f'href="data:image/png;base64,{p.href}"/>'
+            )
             continue
         for path in next(paths):
             out.append(

@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from visual_draw.chapter import ChapterUpload, create_run, start
-from visual_draw.runs import Run, list_runs
+from visual_draw.runs import Run, list_runs, load_run, run_dir
 from visual_draw.settings import Settings, load_settings
 from visual_draw.stages import STAGES, Stage
 from visual_draw.theme import Theme, load_theme
@@ -76,6 +76,19 @@ def create_app(data: Path | None = None, settings: Settings | None = None, start
         run = create_run(root, upload, data, pdf.filename or "chapter.pdf")
         if start_runs:
             start(root, run.id, settings or load_settings())
+        return run
+
+    @app.post("/api/runs/{run_id}/draw", status_code=202)
+    def post_draw(run_id: str) -> Run:
+        """Stage 4 on a run that has finished selection (write specs, draw, check), in the background."""
+        try:
+            run = load_run(root, run_id)
+        except (OSError, ValidationError) as exc:
+            raise HTTPException(404, "no such run") from exc
+        if not run.finished or run.stage not in ("select", "checks", "spec") or not (run_dir(root, run_id) / "extract").is_dir():
+            raise HTTPException(409, "the run has not finished selection")
+        if start_runs:
+            start(root, run_id, settings or load_settings(), only_draw=True)
         return run
 
     root.mkdir(parents=True, exist_ok=True)

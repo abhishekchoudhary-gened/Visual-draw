@@ -9,6 +9,7 @@ like production's render checks, so results compare.
 - ``text-on-drawing``: drawn ink under a text box, measured in the picture rendered without its text. A node's pale
   fill is not ink; its outline and any line are.
 - ``leader-crossing``: a callout's arrow running through another label.
+- ``picture-text``: printed text inside a textbook crop shrunk below the minimum font size (an estimate).
 ``repeatable`` (the same spec gives the same bytes) is checked by the pipeline, which draws twice.
 """
 
@@ -76,4 +77,16 @@ def check(scene: Scene, target: Target, png_without_text: bytes) -> list[Check]:
         ),
         Check("text-on-drawing", not inked, "; ".join(inked) or "no text sits on the drawing"),
         Check("leader-crossing", not crossings, "; ".join(crossings) or "no arrow runs through another label"),
+        _picture_text(scene, target),
     ]
+
+
+def _picture_text(scene: Scene, target: Target) -> Check:
+    """A textbook crop's own printed text, once the crop is fitted to the screen (an estimate, see ``crop.py``)."""
+    px = scene.picture_text_px
+    if px is None:
+        return Check("picture-text", True, "no printed text inside a picture")
+    return Check(
+        "picture-text", px >= target.min_font_px,
+        f"the picture's printed text is about {px:.1f} px once fitted, minimum {target.min_font_px:g} px",
+    )

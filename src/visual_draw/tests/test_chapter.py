@@ -54,7 +54,7 @@ def test_a_run_selects_every_role_but_decorative_and_records_the_models(tmp_path
         }
 
     monkeypatch.setattr(chapter, "extract", fake_extract)
-    chapter.run_chapter(tmp_path, run.id, load_settings())
+    chapter.run_chapter(tmp_path, run.id, load_settings(), draw=False)
     done = load_run(tmp_path, run.id)
     assert done.finished and done.stage == "select" and done.error is None
     assert (done.counts.found, done.counts.selected) == (4, 3)
@@ -73,3 +73,10 @@ def test_a_failed_extraction_stops_the_run_with_its_reason(tmp_path, monkeypatch
     chapter.run_chapter(tmp_path, run.id, load_settings())
     done = load_run(tmp_path, run.id)
     assert done.finished and "starts again" in done.error and done.stage == "extract"
+
+
+def test_drawing_needs_a_run_that_has_finished_selection(tmp_path):
+    client = _client(tmp_path)
+    run = client.post("/api/runs", data=FORM, files={"pdf": ("ch1.pdf", PDF, "application/pdf")}).json()
+    assert client.post(f"/api/runs/{run['id']}/draw").status_code == 409
+    assert client.post("/api/runs/nope/draw").status_code == 404

@@ -59,6 +59,10 @@ class FigureResult(BaseModel):
     crops: list[str] = Field(default_factory=list)
     """The group's textbook crops (paths under the data directory); ``textbook`` is the first."""
     alt_text: list[str] = Field(default_factory=list)
+    decision: str | None = None
+    """The model's choice for a selected figure: ``draw`` (from a scene spec) or ``crop`` (the textbook's picture)."""
+    decision_why: str | None = None
+    """The model's one-sentence reason, or why there is no answer."""
     spec: dict = Field(default_factory=dict)
     """The scene spec it was drawn from."""
     textbook: str | None = None

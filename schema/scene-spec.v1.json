@@ -112,6 +112,33 @@
       "title": "CompleteGraph",
       "type": "object"
     },
+    "Crop": {
+      "additionalProperties": false,
+      "description": "Keep the textbook's own picture: a photo, an illustration of people or a scene, anything the other kinds cannot\ndescribe. Code fits the crop to each screen; nothing is redrawn.",
+      "properties": {
+        "kind": {
+          "const": "crop",
+          "default": "crop",
+          "title": "Kind",
+          "type": "string"
+        },
+        "image": {
+          "minLength": 1,
+          "title": "Image",
+          "type": "string"
+        },
+        "has_text": {
+          "default": false,
+          "title": "Has Text",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "image"
+      ],
+      "title": "Crop",
+      "type": "object"
+    },
     "Diagram": {
       "additionalProperties": false,
       "properties": {
@@ -834,6 +861,7 @@
     "figure": {
       "discriminator": {
         "mapping": {
+          "crop": "#/$defs/Crop",
           "diagram": "#/$defs/Diagram",
           "sequence": "#/$defs/Sequence",
           "structure": "#/$defs/Structure"
@@ -849,6 +877,9 @@
         },
         {
           "$ref": "#/$defs/Diagram"
+        },
+        {
+          "$ref": "#/$defs/Crop"
         }
       ],
       "title": "Figure"

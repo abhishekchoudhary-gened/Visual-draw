@@ -1,5 +1,5 @@
 """A chapter run: an uploaded PDF taken through the pipeline's stages, saving the run after every step so the UI can
-follow it. Stage 3 covers upload, extract and select; the run finishes there, and the spec stage comes with Stage 4.
+follow it: upload, extract and select (Stage 3), then the scene specs and drawing (Stage 4, ``drawing.py``).
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from visual_draw.drawing import spec_and_draw
 from visual_draw.extract import ExtractError, extract
 from visual_draw.runs import Counts, FigureResult, Progress, Run, load_run, run_dir, save_run
 from visual_draw.settings import Settings
@@ -61,8 +62,9 @@ def _update(data_dir: Path, run_id: str, **changes) -> Run:
         return run
 
 
-def run_chapter(data_dir: Path, run_id: str, settings: Settings) -> None:
-    """Extract and select, recording progress. A failure stops the run with its reason; it never raises."""
+def run_chapter(data_dir: Path, run_id: str, settings: Settings, draw: bool = True) -> None:
+    """Extract, select and (``draw``) Stage 4, recording progress. A failure stops the run with its reason; it never
+    raises."""
     root = run_dir(data_dir, run_id)
     run = load_run(data_dir, run_id)
     src = ChapterUpload.model_validate({k: v for k, v in run.source.items() if k != "pdf_file"})
@@ -104,9 +106,20 @@ def run_chapter(data_dir: Path, run_id: str, settings: Settings) -> None:
         models={"model": result["model"], "fallback_model": result["fallback_model"], "prompts": result["prompts"],
                 "pages": result["pages"], "usage": result["usage"]},
     )
+    if draw:
+        draw_run(data_dir, run_id, settings)
 
 
-def start(data_dir: Path, run_id: str, settings: Settings) -> threading.Thread:
-    thread = threading.Thread(target=run_chapter, args=(data_dir, run_id, settings), daemon=True, name=f"run-{run_id}")
+def draw_run(data_dir: Path, run_id: str, settings: Settings) -> None:
+    """Stage 4 on a run that has finished selection: specs, then drawing. Never raises; a failure stops the run."""
+    try:
+        spec_and_draw(data_dir, run_id, settings, lambda **changes: _update(data_dir, run_id, **changes))
+    except Exception as exc:  # noqa: BLE001 - a background run records why it stopped
+        _update(data_dir, run_id, error=f"{type(exc).__name__}: {exc}"[-2000:], finished=True, progress=None)
+
+
+def start(data_dir: Path, run_id: str, settings: Settings, only_draw: bool = False) -> threading.Thread:
+    target = draw_run if only_draw else run_chapter
+    thread = threading.Thread(target=target, args=(data_dir, run_id, settings), daemon=True, name=f"run-{run_id}")
     thread.start()
     return thread

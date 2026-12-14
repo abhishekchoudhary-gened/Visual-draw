@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, Json, model_validator
 
 SPEC_VERSION = "scene-spec/1"
 
@@ -187,7 +187,19 @@ class Diagram(_Spec):
         return self
 
 
-Figure = Annotated[Sequence | Structure | Diagram, Field(discriminator="kind")]
+class Crop(_Spec):
+    """Keep the textbook's own picture: a photo, an illustration of people or a scene, anything the other kinds cannot
+    describe. Code fits the crop to each screen; nothing is redrawn."""
+
+    kind: Literal["crop"] = "crop"
+    image: str = Field(min_length=1)
+    """The crop's PNG, as a path under the data directory (set by code, never by a model)."""
+    has_text: bool = False
+    """The picture has printed words or numbers in it, which must stay readable once it is shrunk."""
+
+
+Figure = Annotated[Sequence | Structure | Diagram | Crop, Field(discriminator="kind")]
+DrawnFigure = Annotated[Sequence | Structure | Diagram, Field(discriminator="kind")]
 
 
 # ---------- the spec ----------
@@ -211,3 +223,55 @@ class SceneSpec(_Spec):
     caption: str | None = Field(default=None, max_length=90)
     figure: Figure
     source: Source
+
+
+# ---------- what the model answers for one textbook figure ----------
+
+
+class SpecReply(_Spec):
+    """The model's answer for one selected figure: draw it from a spec, or keep the textbook's crop.
+
+    Flat, with ``figure`` present only for ``draw``, because a model's structured output takes an object at the top.
+    Code adds the id, version and source, and for a crop the image path.
+    """
+
+    decision: Literal["draw", "crop"]
+    why: str = Field(min_length=1, max_length=300)
+    """One sentence: why this figure can be described in a spec, or why it must stay the textbook's picture."""
+    title: str = Field(min_length=1, max_length=60)
+    caption: str | None = Field(default=None, max_length=90)
+    has_text: bool = False
+    """For a crop: the picture has printed words or numbers in it."""
+    figure: DrawnFigure | None = None
+
+    @model_validator(mode="after")
+    def _figure_matches_decision(self) -> SpecReply:
+        if (self.decision == "draw") != (self.figure is not None):
+            raise ValueError("a 'draw' answer has a figure and a 'crop' answer has none")
+        return self
+
+
+class SpecReplyWire(BaseModel):
+    """What the model is asked to fill. Gemini's structured output refuses the figure kinds' nested unions and point
+    pairs, so ``figure`` travels as a JSON string; ``SpecReplyParsed`` parses it against the full schema, and a figure
+    that does not fit is sent back to the model with the errors (the backend's repair loop)."""
+
+    decision: Literal["draw", "crop"]
+    why: str
+    title: str
+    caption: str | None
+    has_text: bool
+    figure: str | None
+    """For ``draw``: the figure as JSON, one of the kinds in the scene spec's JSON Schema."""
+
+
+class SpecReplyParsed(_Spec):
+    decision: Literal["draw", "crop"]
+    why: str = Field(min_length=1, max_length=300)
+    title: str = Field(min_length=1, max_length=60)
+    caption: str | None = Field(default=None, max_length=90)
+    has_text: bool = False
+    figure: Json[DrawnFigure] | None = None
+
+    def reply(self) -> SpecReply:
+        return SpecReply.model_validate(self.model_dump())

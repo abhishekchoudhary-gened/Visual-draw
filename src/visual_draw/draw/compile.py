@@ -4,10 +4,11 @@ kind picks its layout engine. No kind or figure is special-cased beyond this dis
 
 from __future__ import annotations
 
+from visual_draw.draw.crop import compile_crop
 from visual_draw.draw.diagram import compile_diagram
 from visual_draw.draw.scene import Scene, frame
 from visual_draw.draw.sequence import compile_sequence
-from visual_draw.draw.spec import Diagram, SceneSpec, Sequence, Structure
+from visual_draw.draw.spec import Crop, Diagram, SceneSpec, Sequence, Structure
 from visual_draw.draw.structure import compile_structure
 from visual_draw.theme import Target, Theme
 
@@ -22,4 +23,6 @@ def compile_scene(spec: SceneSpec, target: Target, theme: Theme) -> Scene:
             compile_structure(fig, fr, target, theme, scene)
         case Diagram() as fig:
             compile_diagram(fig, fr, target, theme, scene)
+        case Crop() as fig:
+            compile_crop(fig, fr, target, theme, scene)
     return scene

@@ -17,6 +17,8 @@ def main() -> None:
     serve.add_argument("--reload", action="store_true", help="restart on code changes")
     examples = sub.add_parser("examples", help="draw the example specs on both screens and save them as a run")
     examples.add_argument("--pdf-dir", type=Path, required=True, help="the folder holding the specs' textbook PDFs")
+    redraw = sub.add_parser("draw", help="Stage 4 on a run that has finished selection: write specs, draw, check")
+    redraw.add_argument("run_id")
     sub.add_parser("schema", help="write the scene spec's JSON Schema to schema/scene-spec.v1.json")
     args = parser.parse_args()
 
@@ -32,6 +34,15 @@ def main() -> None:
                 verdict = "ok" if r.ok else "FAIL " + ", ".join(r.problems)
                 print(f"{fig.id:22} {fig.kind:10} {screen:7} {r.engine:18} {verdict}")
         print(f"{run.counts.done} of {run.counts.selected} figures pass on both screens. Open the app's Visuals tab.")
+    elif args.command == "draw":
+        from visual_draw.app import data_dir
+        from visual_draw.chapter import draw_run
+        from visual_draw.runs import load_run
+        from visual_draw.settings import load_settings
+
+        draw_run(data_dir(), args.run_id, load_settings())
+        run = load_run(data_dir(), args.run_id)
+        print(run.error or f"{run.counts.done} of {run.counts.selected} selected figures pass on both screens")
     elif args.command == "schema":
         import json
 

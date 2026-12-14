@@ -48,7 +48,7 @@ class PlacedText:
 
 @dataclass(frozen=True)
 class Prim:
-    kind: Literal["polygon", "path", "curve", "circle", "rect", "dot"]
+    kind: Literal["polygon", "path", "curve", "circle", "rect", "dot", "image"]
     stroke: str | None
     fill: str | None
     width: float
@@ -58,6 +58,8 @@ class Prim:
     rect: Box | None = None
     rough: bool = True
     """False for what must stay exact: dots and arrowheads."""
+    href: str = ""
+    """An image's PNG, base64 (kind ``image``)."""
 
 
 @dataclass
@@ -72,6 +74,8 @@ class Scene:
     engine: str = ""
     rows: int = 0
     solver_ms: float = 0
+    picture_text_px: float | None = None
+    """For a textbook crop with printed text in it: about how tall that text is once fitted."""
 
 
 @dataclass(frozen=True)

@@ -35,7 +35,8 @@ def test_every_example_passes_every_check_on_both_screens(spec, screen):
     drawn = draw(spec, screen, load_theme())
     assert drawn.ok, [(c.name, c.detail) for c in drawn.checks if not c.ok] or drawn.error
     assert {c.name for c in drawn.checks} == {
-        "text-bounds", "text-overlap", "block-overlap", "text-size", "text-on-drawing", "leader-crossing", "repeatable",
+        "text-bounds", "text-overlap", "block-overlap", "text-size", "text-on-drawing", "leader-crossing", "picture-text",
+        "repeatable",
     }
 
 
@@ -111,3 +112,44 @@ def test_a_spec_cannot_carry_a_colour_a_position_or_a_dangling_reference():
 
 def test_the_checked_in_json_schema_matches_the_code():
     assert json.loads(SCHEMA.read_text()) == SceneSpec.model_json_schema(), "run: uv run vd schema"
+
+
+def _picture(tmp_path, size=(600, 300)) -> str:
+    page = Image.new("RGB", (size[0] + 80, size[1] + 80), "white")
+    page.paste((200, 60, 60), (40, 40, 40 + size[0], 40 + size[1]))
+    path = tmp_path / "crop.png"
+    page.save(path)
+    return str(path)
+
+
+def test_a_crop_is_trimmed_fitted_and_drawn_on_both_screens(tmp_path):
+    spec = SceneSpec.model_validate(_spec({"kind": "crop", "image": _picture(tmp_path)}) | {"title": "Synthetic crop"})
+    for screen in ("web", "device"):
+        drawn = draw(spec, screen, load_theme())
+        assert drawn.ok, [(c.name, c.detail) for c in drawn.checks if not c.ok]
+        assert drawn.engine.startswith("textbook crop")
+
+
+def test_a_crop_whose_printed_text_would_shrink_too_far_fails(tmp_path):
+    figure = {"kind": "crop", "image": _picture(tmp_path, (1400, 900)), "has_text": True}
+    drawn = draw(SceneSpec.model_validate(_spec(figure)), "device", load_theme())
+    assert "picture-text" in drawn.problems
+
+
+def test_the_model_reply_must_match_its_decision():
+    from visual_draw.draw.spec import SpecReplyParsed
+
+    figure = json.dumps({"kind": "sequence", "items": [{"shape": {"kind": "polygon", "sides": 3, "colour": "a"}}]})
+    reply = SpecReplyParsed.model_validate(
+        {"decision": "draw", "why": "w", "title": "t", "caption": None, "has_text": False, "figure": figure}
+    ).reply()
+    assert reply.figure.kind == "sequence"
+    with pytest.raises(ValueError):  # a crop with a figure
+        SpecReplyParsed.model_validate(
+            {"decision": "crop", "why": "w", "title": "t", "caption": None, "has_text": False, "figure": figure}
+        ).reply()
+    with pytest.raises(ValueError):  # a figure that does not fit the schema goes back to the model
+        SpecReplyParsed.model_validate(
+            {"decision": "draw", "why": "w", "title": "t", "caption": None, "has_text": False,
+             "figure": json.dumps({"kind": "sequence", "items": [{"shape": {"kind": "star"}}]})}
+        )

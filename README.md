@@ -25,7 +25,10 @@ uv run vd examples --pdf-dir ~/Desktop/backend/.data/sources
 Start the app, then open http://127.0.0.1:8765. On the Run tab, upload a chapter PDF: extraction and selection run
 with the backend's own code and prompts (`bridge/extract_figures.py`, run inside `~/Desktop/backend`'s environment) and
 Gemini on Vertex, with your own `gcloud auth application-default login`. Models, project and the backend's folder can be
-changed with `VD_MODEL`, `VD_KEY_MODEL`, `VD_GCP_PROJECT`, `VD_GCP_LOCATION` and `VD_BACKEND_DIR`.
+changed with `VD_MODEL`, `VD_KEY_MODEL`, `VD_SPEC_MODEL`, `VD_GCP_PROJECT`, `VD_GCP_LOCATION` and `VD_BACKEND_DIR`.
+After selection, the model writes each figure's scene spec (`bridge/write_specs.py`, prompt
+`src/visual_draw/prompts/scene_spec_v2.md`) and every figure is drawn and checked; `uv run vd draw <run id>` does this
+for a run that stopped at selection.
 
 ```bash
 uv run vd serve
@@ -64,7 +67,7 @@ with no browser: the same spec always gives the same pixels.
 | 1 | Renderer spike: 5 hand-written specs through Penrose and resvg, both screens (go/no-go) | done: **go**, see [findings](docs/stage-1-findings.md) |
 | 2 | Spec schema and compiler (Penrose, Vega-Lite, ELK/D2) | done: 7 of 7 real figures pass, see [findings](docs/stage-2-findings.md); Vega-Lite waits for a real chart |
 | 3 | PDF upload, figure extraction (the backend's own code), selection | done: upload, live progress, roles; see [findings](docs/stage-3-findings.md) |
-| 4 | The model writes the spec | |
+| 4 | The model writes the spec | done: draw or keep the textbook picture; see [findings](docs/stage-4-findings.md) |
 | 5 | UI: run progress and side-by-side pictures | |
 | 6 | Comparison with production and a report | |
 
