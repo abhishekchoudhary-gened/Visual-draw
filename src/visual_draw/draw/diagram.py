@@ -67,7 +67,11 @@ def _proposal(anchors: list[Point], labels: list[TextBox], left: bool, x: float,
     return out
 
 
-def compile_diagram(fig: Diagram, fr: Frame, target: Target, theme: Theme, scene: Scene) -> None:
+def compile_diagram(
+    fig: Diagram, fr: Frame, target: Target, theme: Theme, scene: Scene, outlines: list[list[Point]] | None = None
+) -> None:
+    """``outlines`` (in the diagram's units) replace the parts as the labels' obstacles: a traced cutout has hundreds of
+    small parts, and a few object outlines keep Penrose fast."""
     area, gap = fr.area, fr.gap
     c = theme.colours
     ux0, uy0, ux1, uy1 = _bounds(fig)
@@ -86,7 +90,7 @@ def compile_diagram(fig: Diagram, fr: Frame, target: Target, theme: Theme, scene
     line_w = target.stroke_px["line"]
     obstacles: list[tuple[str, list[Point]]] = []  # (penrose kind, points in px)
     for part in fig.parts:
-        stroke, fill = c[part.stroke], c[part.fill] if part.fill else None
+        stroke, fill = c[part.stroke] if part.stroke else None, c[part.fill] if part.fill else None
         width = line_w * (0.6 if part.weight == "thin" else 1)
         match part.shape:
             case PolygonPart(points=pts):
@@ -106,6 +110,8 @@ def compile_diagram(fig: Diagram, fr: Frame, target: Target, theme: Theme, scene
                 scene.prims.append(Prim("rect", stroke, fill, width, rect=Box(x, y, w * scale, h * scale)))
                 obstacles.append(("Polygon", [(x, y), (x + w * scale, y), (x + w * scale, y + h * scale), (x, y + h * scale)]))
 
+    if outlines is not None:
+        obstacles = [("Polygon", [px(p) for p in hull]) for hull in outlines if len(hull) >= 3]
     anchors = [px(co.at) for co in fig.callouts]
     body_left, body_right = bx, bx + (ux1 - ux0) * scale
     start: dict[int, Box] = {}

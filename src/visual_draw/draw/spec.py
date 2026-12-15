@@ -7,6 +7,7 @@ A figure is one of these kinds, each laid out by its own engine:
 - ``diagram``: a drawing made of parts, with labels pointing at them (the parts are drawn as given, Penrose places the
   labels).
 - ``panels``: several of the above printed together, one band each.
+- ``cutout``: a textbook illustration cut out, repainted in the theme's colours and traced, with our own callouts.
 - ``crop``: the textbook's own picture, fitted to the screen (never chosen by a model's spec, set by code).
 
 A spec names colour *roles* (``a``, ``highlight``…), never a colour. A diagram's part geometry is in its own abstract
@@ -22,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, Json, model_validator
 
 SPEC_VERSION = "scene-spec/1"
 
-ColourRole = Literal["ink", "dim", "a", "b", "c", "d", "highlight", "good", "bad"]
+ColourRole = Literal["ink", "dim", "a", "b", "c", "d", "highlight", "good", "bad", "paper"]
 Point = tuple[float, float]
 
 
@@ -197,7 +198,8 @@ PartShape = Annotated[PolygonPart | PathPart | CirclePart | RectPart, Field(disc
 class Part(_Spec):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     shape: PartShape
-    stroke: ColourRole = "ink"
+    stroke: ColourRole | None = "ink"
+    """None draws a filled part with no outline (a traced cutout's colour areas)."""
     fill: ColourRole | None = None
     weight: Literal["thin", "normal"] = "normal"
 
@@ -222,6 +224,25 @@ class Diagram(_Spec):
         if unknown:
             raise ValueError(f"callouts point at parts that do not exist: {unknown}")
         return self
+
+
+class CutoutCallout(_Spec):
+    """A label pointing at a point of the picture, given as fractions of its width and height (0–1, y down)."""
+
+    text: str = Field(min_length=1, max_length=30)
+    at: tuple[Annotated[float, Field(ge=0, le=1)], Annotated[float, Field(ge=0, le=1)]]
+
+
+class Cutout(_Spec):
+    """A textbook illustration cut out of its page, repainted in the theme's colours and traced into shapes, with our own
+    callout labels. Code does all of it (``cutout.py``); a model only chooses it and names the callouts."""
+
+    kind: Literal["cutout"] = "cutout"
+    image: str = Field(min_length=1)
+    """The crop's PNG (set by code, never by a model)."""
+    callouts: tuple[CutoutCallout, ...] = Field(default=(), max_length=12)
+    colours: int = Field(default=10, ge=3, le=12)
+    """How many colours the picture is repainted in (each a theme hue at its own lightness)."""
 
 
 class Crop(_Spec):
@@ -252,7 +273,7 @@ class Panels(_Spec):
     panels: tuple[Panel, ...] = Field(min_length=2, max_length=8)
 
 
-Figure = Annotated[Sequence | Structure | Diagram | Panels | Crop, Field(discriminator="kind")]
+Figure = Annotated[Sequence | Structure | Diagram | Panels | Cutout | Crop, Field(discriminator="kind")]
 DrawnFigure = Annotated[Sequence | Structure | Diagram | Panels, Field(discriminator="kind")]
 
 
@@ -283,49 +304,68 @@ class SceneSpec(_Spec):
 
 
 class SpecReply(_Spec):
-    """The model's answer for one selected figure: draw it from a spec, or keep the textbook's crop.
+    """The model's answer for one selected figure: the route it should take, and what that route needs.
 
-    Flat, with ``figure`` present only for ``draw``, because a model's structured output takes an object at the top.
-    Code adds the id, version and source, and for a crop the image path.
+    - ``draw``: redraw it from ``figure`` (a scene spec figure).
+    - ``cutout``: cut the illustration out of its page and repaint it; ``callouts`` are the labels the textbook points
+      at its parts, at fractions of the picture the model was shown.
+    - ``crop``: keep the textbook's picture.
+    Code adds the id, version, source and image paths, checks the route can work, and falls back (draw → cutout →
+    crop) when it cannot.
     """
 
-    decision: Literal["draw", "crop"]
+    decision: Literal["draw", "cutout", "crop"]
     why: str = Field(min_length=1, max_length=300)
-    """One sentence: why this figure can be described in a spec, or why it must stay the textbook's picture."""
     title: str = Field(min_length=1, max_length=60)
     caption: str | None = Field(default=None, max_length=90)
     has_text: bool = False
-    """For a crop: the picture has printed words or numbers in it."""
+    """The picture itself has printed words or numbers in it."""
     figure: DrawnFigure | None = None
+    callouts: tuple[CutoutCallout, ...] = Field(default=(), max_length=12)
 
     @model_validator(mode="after")
-    def _figure_matches_decision(self) -> SpecReply:
+    def _fields_match_decision(self) -> SpecReply:
         if (self.decision == "draw") != (self.figure is not None):
-            raise ValueError("a 'draw' answer has a figure and a 'crop' answer has none")
+            raise ValueError("a 'draw' answer has a figure, and only a 'draw' answer")
+        if self.callouts and self.decision != "cutout":
+            raise ValueError("only a 'cutout' answer has callouts")
         return self
+
+
+class WireCallout(BaseModel):
+    text: str
+    x: float
+    """0 at the picture's left edge, 1 at its right."""
+    y: float
+    """0 at the picture's top, 1 at its bottom."""
 
 
 class SpecReplyWire(BaseModel):
     """What the model is asked to fill. Gemini's structured output refuses the figure kinds' nested unions and point
-    pairs, so ``figure`` travels as a JSON string; ``SpecReplyParsed`` parses it against the full schema, and a figure
-    that does not fit is sent back to the model with the errors (the backend's repair loop)."""
+    pairs, so ``figure`` travels as a JSON string and callouts as flat objects; ``SpecReplyParsed`` checks both against
+    the full schema, and a reply that does not fit goes back to the model with the errors (the backend's repair loop)."""
 
-    decision: Literal["draw", "crop"]
+    decision: Literal["draw", "cutout", "crop"]
     why: str
     title: str
     caption: str | None
     has_text: bool
     figure: str | None
     """For ``draw``: the figure as JSON, one of the kinds in the scene spec's JSON Schema."""
+    callouts: list[WireCallout] | None
+    """For ``cutout``: the labels the textbook points at the picture's parts."""
 
 
 class SpecReplyParsed(_Spec):
-    decision: Literal["draw", "crop"]
+    decision: Literal["draw", "cutout", "crop"]
     why: str = Field(min_length=1, max_length=300)
     title: str = Field(min_length=1, max_length=60)
     caption: str | None = Field(default=None, max_length=90)
     has_text: bool = False
     figure: Json[DrawnFigure] | None = None
+    callouts: list[WireCallout] | None = None
 
     def reply(self) -> SpecReply:
-        return SpecReply.model_validate(self.model_dump())
+        data = self.model_dump(exclude={"callouts"})
+        data["callouts"] = [{"text": c.text, "at": (c.x, c.y)} for c in self.callouts or ()]
+        return SpecReply.model_validate(data)

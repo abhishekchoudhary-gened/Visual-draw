@@ -17,6 +17,8 @@ from visual_draw.theme import Target, Theme
 
 def _job(p: Prim) -> dict:
     job: dict = {"kind": p.kind, "stroke": p.stroke, "fill": p.fill, "width": p.width, "rough": p.rough}
+    if p.fill_style:
+        job["fillStyle"] = p.fill_style
     if p.kind in ("polygon", "path", "curve"):
         job["points"] = [list(pt) for pt in p.points]
     elif p.kind == "circle":

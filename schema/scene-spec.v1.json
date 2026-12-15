@@ -100,7 +100,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Colour",
           "type": "string"
@@ -137,6 +138,80 @@
         "image"
       ],
       "title": "Crop",
+      "type": "object"
+    },
+    "Cutout": {
+      "additionalProperties": false,
+      "description": "A textbook illustration cut out of its page, repainted in the theme's colours and traced into shapes, with our own\ncallout labels. Code does all of it (``cutout.py``); a model only chooses it and names the callouts.",
+      "properties": {
+        "kind": {
+          "const": "cutout",
+          "default": "cutout",
+          "title": "Kind",
+          "type": "string"
+        },
+        "image": {
+          "minLength": 1,
+          "title": "Image",
+          "type": "string"
+        },
+        "callouts": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CutoutCallout"
+          },
+          "maxItems": 12,
+          "title": "Callouts",
+          "type": "array"
+        },
+        "colours": {
+          "default": 10,
+          "maximum": 12,
+          "minimum": 3,
+          "title": "Colours",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "image"
+      ],
+      "title": "Cutout",
+      "type": "object"
+    },
+    "CutoutCallout": {
+      "additionalProperties": false,
+      "description": "A label pointing at a point of the picture, given as fractions of its width and height (0\u20131, y down).",
+      "properties": {
+        "text": {
+          "maxLength": 30,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "at": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "at"
+      ],
+      "title": "CutoutCallout",
       "type": "object"
     },
     "Diagram": {
@@ -231,7 +306,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Colour",
           "type": "string"
@@ -271,7 +347,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Colour",
           "type": "string"
@@ -287,7 +364,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Copy Colour",
           "type": "string"
@@ -395,7 +473,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Colour",
           "type": "string"
@@ -441,7 +520,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Colour",
           "type": "string"
@@ -481,7 +561,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Colour",
           "type": "string"
@@ -497,7 +578,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Lines",
           "type": "string"
@@ -615,20 +697,28 @@
           "title": "Shape"
         },
         "stroke": {
-          "default": "ink",
-          "enum": [
-            "ink",
-            "dim",
-            "a",
-            "b",
-            "c",
-            "d",
-            "highlight",
-            "good",
-            "bad"
+          "anyOf": [
+            {
+              "enum": [
+                "ink",
+                "dim",
+                "a",
+                "b",
+                "c",
+                "d",
+                "highlight",
+                "good",
+                "bad",
+                "paper"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Stroke",
-          "type": "string"
+          "default": "ink",
+          "title": "Stroke"
         },
         "fill": {
           "anyOf": [
@@ -642,7 +732,8 @@
                 "d",
                 "highlight",
                 "good",
-                "bad"
+                "bad",
+                "paper"
               ],
               "type": "string"
             },
@@ -736,7 +827,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Colour",
           "type": "string"
@@ -935,7 +1027,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Colour",
           "type": "string"
@@ -974,7 +1067,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Colour",
           "type": "string"
@@ -1056,7 +1150,8 @@
             "d",
             "highlight",
             "good",
-            "bad"
+            "bad",
+            "paper"
           ],
           "title": "Colour",
           "type": "string"
@@ -1105,6 +1200,7 @@
       "discriminator": {
         "mapping": {
           "crop": "#/$defs/Crop",
+          "cutout": "#/$defs/Cutout",
           "diagram": "#/$defs/Diagram",
           "panels": "#/$defs/Panels",
           "sequence": "#/$defs/Sequence",
@@ -1124,6 +1220,9 @@
         },
         {
           "$ref": "#/$defs/Panels"
+        },
+        {
+          "$ref": "#/$defs/Cutout"
         },
         {
           "$ref": "#/$defs/Crop"

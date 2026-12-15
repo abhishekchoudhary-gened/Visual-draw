@@ -5,11 +5,12 @@ kind picks its layout engine. Panels that cannot all be shown readably on a scre
 from __future__ import annotations
 
 from visual_draw.draw.crop import compile_crop
+from visual_draw.draw.cutout_layout import compile_cutout
 from visual_draw.draw.diagram import compile_diagram
 from visual_draw.draw.panels import compile_panels
 from visual_draw.draw.scene import Frame, Scene, frame
 from visual_draw.draw.sequence import DoesNotFit, compile_sequence
-from visual_draw.draw.spec import Crop, Diagram, Panels, SceneSpec, Sequence, Structure
+from visual_draw.draw.spec import Crop, Cutout, Diagram, Panels, SceneSpec, Sequence, Structure
 from visual_draw.draw.structure import compile_structure
 from visual_draw.theme import Target, Theme
 
@@ -24,6 +25,8 @@ def _compile_one(fig, fr: Frame, target: Target, theme: Theme, scene: Scene) -> 
             compile_diagram(fig, fr, target, theme, scene)
         case Panels():
             compile_panels(fig, fr, target, theme, scene, _compile_one)
+        case Cutout():
+            compile_cutout(fig, fr, target, theme, scene)
         case Crop():
             compile_crop(fig, fr, target, theme, scene)
 

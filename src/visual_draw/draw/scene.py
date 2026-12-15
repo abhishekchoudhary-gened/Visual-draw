@@ -60,6 +60,8 @@ class Prim:
     """False for what must stay exact: dots and arrowheads."""
     href: str = ""
     """An image's PNG, base64 (kind ``image``)."""
+    fill_style: str | None = None
+    """Overrides the target's crayon fill: a traced cutout is filled solid, so it does not wash out."""
 
 
 @dataclass

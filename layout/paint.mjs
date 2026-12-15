@@ -26,7 +26,7 @@ const main = async () => {
       stroke: p.stroke ?? "none",
       strokeWidth: p.width,
       fill: p.fill ?? undefined,
-      fillStyle: style.fillStyle,
+      fillStyle: p.fillStyle ?? style.fillStyle,
       hachureGap: style.hachureGap,
       fillWeight: p.width * 0.6,
       preserveVertices: true,
