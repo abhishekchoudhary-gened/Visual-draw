@@ -1,0 +1,181 @@
+[
+  {
+    "spec": "examples/powers-of-two.json",
+    "subject": "Maths"
+  },
+  {
+    "spec": "examples/hexagonal-numbers.json",
+    "subject": "Maths"
+  },
+  {
+    "spec": "examples/shape-sequences.json",
+    "subject": "Maths"
+  },
+  {
+    "spec": "examples/plant-flowchart.json",
+    "subject": "Science"
+  },
+  {
+    "spec": "examples/kite-parts.json",
+    "subject": "English"
+  },
+  {
+    "id": "ink-refill",
+    "subject": "Science",
+    "title": "Checking the ink refill",
+    "route": "auto",
+    "source": {
+      "book": "NCERT Curiosity, Grade 6, Chapter 1 (The Wonderful World of Science), Reprint 2026-27",
+      "pdf": "Science.pdf",
+      "pdf_page": 5,
+      "crop": [
+        0.547,
+        0.454,
+        0.861,
+        0.686
+      ]
+    }
+  },
+  {
+    "id": "water-and-rain",
+    "subject": "Science",
+    "title": "Water and rain",
+    "route": "auto",
+    "source": {
+      "book": "NCERT Curiosity, Grade 6, Chapter 1 (The Wonderful World of Science), Reprint 2026-27",
+      "pdf": "Science.pdf",
+      "pdf_page": 4,
+      "crop": [
+        0.248,
+        0.297,
+        0.865,
+        0.538
+      ]
+    }
+  },
+  {
+    "id": "cuisines",
+    "subject": "Science",
+    "title": "Different cuisines with their many tasty dishes",
+    "route": "auto",
+    "source": {
+      "book": "NCERT Curiosity, Grade 6, Chapter 1 (The Wonderful World of Science), Reprint 2026-27",
+      "pdf": "Science.pdf",
+      "pdf_page": 3,
+      "crop": [
+        0.107,
+        0.763,
+        0.784,
+        0.876
+      ]
+    }
+  },
+  {
+    "id": "working-like-a-scientist",
+    "subject": "Science",
+    "title": "Working like a scientist",
+    "route": "auto",
+    "source": {
+      "book": "NCERT Curiosity, Grade 6, Chapter 1 (The Wonderful World of Science), Reprint 2026-27",
+      "pdf": "Science.pdf",
+      "pdf_page": 6,
+      "crop": [
+        0.115,
+        0.367,
+        0.502,
+        0.76
+      ]
+    }
+  },
+  {
+    "id": "kite-cutout",
+    "subject": "English",
+    "title": "Parts of a kite",
+    "route": "auto",
+    "source": {
+      "book": "NCERT Poorvi, Grade 6, Unit 5 (Culture and Tradition), Reprint 2026-27",
+      "pdf": "English.pdf",
+      "pdf_page": 16,
+      "crop": [
+        0.15,
+        0.2,
+        0.86,
+        0.6
+      ]
+    },
+    "callouts": [
+      {
+        "text": "Nose",
+        "at": [
+          0.39,
+          0.07
+        ]
+      },
+      {
+        "text": "Tail",
+        "at": [
+          0.36,
+          0.85
+        ]
+      },
+      {
+        "text": "Reel",
+        "at": [
+          0.72,
+          0.88
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mountainous-region",
+    "subject": "Science",
+    "title": "A mountainous region",
+    "route": "auto",
+    "source": {
+      "book": "NCERT Curiosity, Grade 6, Chapter 1 (The Wonderful World of Science), Reprint 2026-27",
+      "pdf": "Science.pdf",
+      "pdf_page": 1,
+      "crop": [
+        0.42,
+        0.653,
+        0.874,
+        0.871
+      ]
+    }
+  },
+  {
+    "id": "stars",
+    "subject": "Science",
+    "title": "Stars that shine in the sky",
+    "route": "auto",
+    "source": {
+      "book": "NCERT Curiosity, Grade 6, Chapter 1 (The Wonderful World of Science), Reprint 2026-27",
+      "pdf": "Science.pdf",
+      "pdf_page": 4,
+      "crop": [
+        0.248,
+        0.698,
+        0.891,
+        0.913
+      ]
+    }
+  },
+  {
+    "id": "working-together",
+    "subject": "Science",
+    "title": "Working together",
+    "route": "auto",
+    "source": {
+      "book": "NCERT Curiosity, Grade 6, Chapter 1 (The Wonderful World of Science), Reprint 2026-27",
+      "pdf": "Science.pdf",
+      "pdf_page": 7,
+      "crop": [
+        0.108,
+        0.54,
+        0.752,
+        0.786
+      ]
+    }
+  }
+]

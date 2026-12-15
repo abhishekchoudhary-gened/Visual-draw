@@ -75,6 +75,9 @@ def compile_diagram(
     area, gap = fr.area, fr.gap
     c = theme.colours
     ux0, uy0, ux1, uy1 = _bounds(fig)
+    # every callout's point lies inside the drawing's bounds, so no arrow points outside the picture's area
+    for co in fig.callouts:
+        ux0, uy0, ux1, uy1 = min(ux0, co.at[0]), min(uy0, co.at[1]), max(ux1, co.at[0]), max(uy1, co.at[1])
     ucx = (ux0 + ux1) / 2
     labels = [measure(co.text, target.text_px["label"]) for co in fig.callouts]
     on_left = [co.at[0] < ucx for co in fig.callouts]
@@ -112,6 +115,10 @@ def compile_diagram(
 
     if outlines is not None:
         obstacles = [("Polygon", [px(p) for p in hull]) for hull in outlines if len(hull) >= 3]
+    # The title and caption are obstacles too: a label must not sit on them, nor its arrow run through them.
+    for t in fr.texts:
+        b = t.box
+        obstacles.append(("Polygon", [(b.x, b.y), (b.right, b.y), (b.right, b.bottom), (b.x, b.bottom)]))
     anchors = [px(co.at) for co in fig.callouts]
     body_left, body_right = bx, bx + (ux1 - ux0) * scale
     start: dict[int, Box] = {}

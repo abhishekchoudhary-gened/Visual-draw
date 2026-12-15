@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from visual_draw.chapter import ChapterUpload, create_run, start
 from visual_draw.runs import Run, list_runs, load_run, run_dir
 from visual_draw.settings import Settings, load_settings
+from visual_draw.showcase import load_showcase
 from visual_draw.stages import STAGES, Stage
 from visual_draw.theme import Theme, load_theme
 
@@ -77,6 +78,14 @@ def create_app(data: Path | None = None, settings: Settings | None = None, start
         if start_runs:
             start(root, run.id, settings or load_settings())
         return run
+
+    @app.get("/api/showcase")
+    def get_showcase() -> dict:
+        """The showcase page's content, once built (``vd showcase``)."""
+        built = load_showcase(root)
+        if built is None:
+            raise HTTPException(404, "no showcase yet: run `uv run vd showcase --pdf-dir <folder of textbook PDFs>`")
+        return built
 
     @app.post("/api/runs/{run_id}/draw", status_code=202)
     def post_draw(run_id: str) -> Run:

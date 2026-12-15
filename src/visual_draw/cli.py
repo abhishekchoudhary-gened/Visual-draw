@@ -23,6 +23,8 @@ def main() -> None:
     prod.add_argument("export", type=Path, help="the export.tar.gz made by stage6/export_production.py")
     prod.add_argument("run_id")
     prod.add_argument("--source", help="production's source id (default: the export's only matching source)")
+    show = sub.add_parser("showcase", help="build the showcase page: every kind of visual, from maths, science and English")
+    show.add_argument("--pdf-dir", type=Path, required=True, help="the folder holding the textbook PDFs")
     sub.add_parser("schema", help="write the scene spec's JSON Schema to schema/scene-spec.v1.json")
     args = parser.parse_args()
 
@@ -59,6 +61,14 @@ def main() -> None:
         if source is None:
             raise SystemExit(f"the export holds several sources, pick one with --source: {sources}")
         print(json.dumps(compare_run(data_dir(), args.run_id, export, source), indent=2))
+    elif args.command == "showcase":
+        from visual_draw.app import data_dir
+        from visual_draw.showcase import build_showcase
+
+        built = build_showcase(args.pdf_dir, data_dir())
+        for item in built["items"]:
+            print(f"{item['kind']:10} {item['subject']:8} {item['title'][:40]:40} {'ok' if item['ok'] else 'FAIL'}  "
+                  f"web {item['ms']['web']} ms, device {item['ms']['device']} ms  ({item['why'][:60]})")
     elif args.command == "schema":
         import json
 
