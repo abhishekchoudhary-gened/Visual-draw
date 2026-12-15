@@ -12,6 +12,7 @@
     <nav role="tablist">
       <button role="tab" id="tab-run" aria-controls="panel-run" aria-selected="true">Run</button>
       <button role="tab" id="tab-visuals" aria-controls="panel-visuals" aria-selected="false">Visuals</button>
+      <button role="tab" id="tab-showcase" aria-controls="panel-showcase" aria-selected="false">Showcase</button>
     </nav>
     <span id="health" class="muted"></span>
   </header>
@@ -83,6 +84,9 @@
       </div>
       <div id="figures"></div>
       <p class="empty" id="visuals-empty">No pictures yet. They appear here once a run draws them.</p>
+    </section>
+    <section id="panel-showcase" role="tabpanel" aria-labelledby="tab-showcase" hidden>
+      <div id="showcase"><p class="empty">Loading…</p></div>
     </section>
   </main>
 

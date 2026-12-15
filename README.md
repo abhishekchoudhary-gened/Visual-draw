@@ -34,6 +34,12 @@ for a run that stopped at selection.
 uv run vd serve
 ```
 
+Build the **Showcase** tab (every kind of visual from maths, science and English, beside the textbook; no model call):
+
+```bash
+uv run vd showcase --pdf-dir ~/Desktop/backend/.data/sources
+```
+
 Tests: `uv run pytest`.
 
 ## The pipeline

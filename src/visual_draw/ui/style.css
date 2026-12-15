@@ -166,3 +166,32 @@ h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
   .upload .fields { grid-template-columns: 1fr 1fr; }
   .tiles { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---------- showcase ---------- */
+.sc-overview { margin-bottom: 8px; }
+.sc-lede { font-size: 15px; max-width: 900px; margin: 4px 0 12px; }
+.sc-ladder { display: flex; gap: 10px; flex-wrap: wrap; list-style: none; padding: 0; margin: 0 0 14px; counter-reset: route; }
+.sc-ladder li { flex: 1 1 220px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--muted); position: relative; }
+.sc-ladder li b { display: block; font-size: 15px; color: var(--ink); margin-bottom: 2px; }
+.sc-ladder li:not(:last-child)::after { content: "falls back to →"; position: absolute; right: 10px; top: 10px; font-size: 11px; color: var(--muted); }
+.sc-nav a { text-decoration: none; }
+.sc-section { margin: 28px 0 8px; }
+.sc-intro h3 { font-size: 20px; margin: 0 0 6px; }
+.sc-intro dl { display: grid; grid-template-columns: 60px 1fr; gap: 2px 10px; margin: 0 0 12px; font-size: 13px; max-width: 1000px; }
+.sc-intro dt { color: var(--muted); font-weight: 600; }
+.sc-intro dd { margin: 0; }
+.chip.route { margin-left: 10px; vertical-align: 3px; font-weight: 600; }
+.chip.route.draw { background: #eaf3fc; border-color: #b9d8f3; color: var(--code); }
+.chip.route.cutout { background: #f3eefb; border-color: #d4c5ef; color: var(--you); }
+.chip.route.crop { background: #fdf3e8; border-color: #f2d2ae; color: var(--model); }
+.chip.subject { margin-left: 8px; }
+.sc-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+.sc-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; }
+.sc-head h4 { margin: 0; font-size: 16px; }
+.sc-head .verdict { margin-left: 8px; font-size: 13px; }
+.sc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 340px; gap: 14px; align-items: start; margin-top: 8px; }
+.sc-col img { display: block; max-width: 100%; max-height: 300px; border: 1px solid var(--line); border-radius: 6px; cursor: zoom-in; background: #fff; }
+.sc-col img.real { max-width: none; max-height: none; width: auto; }
+.sc-col img + img { margin-top: 8px; }
+.sc-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
+@media (max-width: 900px) { .sc-row { grid-template-columns: 1fr; } }
