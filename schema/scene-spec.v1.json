@@ -101,6 +101,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Colour",
@@ -307,6 +308,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Colour",
@@ -348,6 +350,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Colour",
@@ -365,6 +368,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Copy Colour",
@@ -474,6 +478,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Colour",
@@ -521,6 +526,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Colour",
@@ -562,6 +568,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Colour",
@@ -579,6 +586,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Lines",
@@ -709,6 +717,7 @@
                 "highlight",
                 "good",
                 "bad",
+                "skin",
                 "paper"
               ],
               "type": "string"
@@ -733,6 +742,7 @@
                 "highlight",
                 "good",
                 "bad",
+                "skin",
                 "paper"
               ],
               "type": "string"
@@ -828,6 +838,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Colour",
@@ -1028,6 +1039,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Colour",
@@ -1068,6 +1080,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Colour",
@@ -1151,6 +1164,7 @@
             "highlight",
             "good",
             "bad",
+            "skin",
             "paper"
           ],
           "title": "Colour",

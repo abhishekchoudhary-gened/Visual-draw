@@ -171,12 +171,13 @@ def trace(png: bytes, palette: dict[str, str], colours: int = 10) -> Traced:
     cv2.setRNGSeed(SEED)
     _, _, centres = cv2.kmeans(sample, colours, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
     nearest = np.argmin(((pixels[:, None, :] - centres[None]) ** 2).sum(axis=2), axis=1)
-    paint = _repaint(centres, palette)
     label_image = np.full((height, width), -1, np.int32)
     label_image[mask] = nearest
 
-    parts: list[tuple[float, list[tuple[float, float]], str, str]] = []
-    for k, (role, hex_colour) in enumerate(paint):
+    # Each traced area is repainted from its own average colour, not its group's: a small area that k-means merged
+    # with a bigger one of a similar colour (a yellow sun in a yellow-green field) keeps its own hue.
+    found: list[tuple[float, np.ndarray, np.ndarray]] = []
+    for k in range(len(centres)):
         group = cv2.morphologyEx((label_image == k).astype(np.uint8), cv2.MORPH_CLOSE, kernel)
         contours, _ = cv2.findContours(group, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         for c in contours:
@@ -184,9 +185,18 @@ def trace(png: bytes, palette: dict[str, str], colours: int = 10) -> Traced:
             if area < min_area:
                 continue
             poly = _simplify(c, max(width, height))
-            if len(poly) >= 3:
-                parts.append((area, [(float(x), float(y)) for x, y in poly], role, hex_colour))
-    parts.sort(key=lambda p: -p[0])
+            if len(poly) < 3:
+                continue
+            own = np.zeros((height, width), np.uint8)
+            cv2.drawContours(own, [c], -1, 1, cv2.FILLED)
+            own &= group
+            found.append((area, poly, np.array(cv2.mean(smooth, mask=own)[:3], np.float32)))
+    paint = _repaint(np.array([f[2] for f in found], np.float32), palette) if found else []
+    parts = sorted(
+        ((area, [(float(x), float(y)) for x, y in poly], role, hex_colour)
+         for (area, poly, _), (role, hex_colour) in zip(found, paint, strict=True)),
+        key=lambda p: -p[0],
+    )
 
     count, comp, stats, _ = cv2.connectedComponentsWithStats(fg, connectivity=8)
     big = sorted((i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] >= min_area * 4),

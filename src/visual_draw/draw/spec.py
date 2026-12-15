@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, Json, model_validator
 
 SPEC_VERSION = "scene-spec/1"
 
-ColourRole = Literal["ink", "dim", "a", "b", "c", "d", "highlight", "good", "bad", "paper"]
+ColourRole = Literal["ink", "dim", "a", "b", "c", "d", "highlight", "good", "bad", "skin", "paper"]
 Point = tuple[float, float]
 
 

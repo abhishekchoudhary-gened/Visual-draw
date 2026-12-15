@@ -1,5 +1,5 @@
 {
-  "version": "theme-4",
+  "version": "theme-5",
   "seed": 7,
   "font": {
     "family": "Kalam",
@@ -17,6 +17,7 @@
     "highlight": "#F5B829",
     "good": "#2E9E4F",
     "bad": "#D64545",
+    "skin": "#E2A983",
     "paper": "#FFFFFF"
   },
   "targets": {
