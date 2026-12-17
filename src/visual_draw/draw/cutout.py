@@ -8,7 +8,11 @@ model: a few milliseconds to a few hundred on one CPU core (OpenCV is held to on
    colours (k-means). Each group takes the nearest theme colour's hue but keeps its own lightness, so the picture is
    repainted in the theme's palette with its shading intact.
 3. **Shapes**: each colour's area is traced into polygons, drawn biggest first so smaller parts sit on top.
-4. **Obstacles**: one convex outline per object, for placing callout labels around them (few and cheap for Penrose).
+4. **Thin strokes**: a long line too thin to survive step 1's clean-up (a kite's string) is kept. When the textbook
+   labels the picture (``drop_arrows``: the cutout has callouts), a straight line or bar standing on the page is its
+   own label arrow, which our callouts replace, and is dropped. Without labels nothing is dropped: a pen held up is a
+   straight grey bar too.
+5. **Obstacles**: one convex outline per object, for placing callout labels around them (few and cheap for Penrose).
 
 ``feasible`` says, before any of this, whether a picture is a cutout at all: a flat illustration on a plain page is;
 a photo or a full scene, with no plain page around it, is not (it stays a textbook crop).
@@ -36,6 +40,18 @@ RECTANGLE_FILL = 0.85
 FRAMED_LIMIT = 0.4
 """A picture that is this much framed pictures stays a textbook crop."""
 SEED = 7
+THIN_MIN_LENGTH = 0.08
+"""A thin stroke shorter than this share of the picture's longer side is a speck or a printed letter: dropped."""
+STRAIGHT = 0.02
+"""A stroke straying from its best straight line by at most this share of its length (or 1.5 px) is straight."""
+ARROW_RATIO = 10
+"""A grey or black part this many times longer than it is thick, standing on the page, is a printed arrow."""
+BAR_FILL = 0.6
+"""A straight bar fills most of its tightest enclosing rectangle; a curved stroke does not."""
+LEVEL_DEGREES = 5
+"""How far from level or upright a printed arrow with a head may lie."""
+ON_PAGE = 0.6
+"""The share of a part's surroundings that must be page for it to count as standing on the page."""
 
 cv2.setNumThreads(1)
 """OpenCV would use every core for a few hundred milliseconds; one is enough, and leaves the rest to everything else."""
@@ -154,16 +170,77 @@ def _simplify(contour: np.ndarray, side: int) -> np.ndarray:
     return poly.reshape(-1, 2)
 
 
-def trace(png: bytes, palette: dict[str, str], colours: int = 10) -> Traced:
-    """Cut the objects out, repaint them in ``palette`` (role -> #hex, ``paper`` included), and trace them."""
+def _straight(points: np.ndarray, percentile: float = 100) -> bool:
+    """Do the points (x, y) lie along one straight line? ``percentile`` below 100 lets a few points (an arrowhead)
+    stray."""
+    vx, vy, x0, y0 = cv2.fitLine(points.astype(np.float32), cv2.DIST_L2, 0, 0.01, 0.01).ravel()
+    stray = float(np.percentile(np.abs((points[:, 0] - x0) * vy - (points[:, 1] - y0) * vx), percentile))
+    length = float(np.ptp(points, axis=0).max())
+    return stray <= max(1.5, STRAIGHT * length)
+
+
+def _on_page(shape: np.ndarray, background: np.ndarray, kernel: np.ndarray) -> bool:
+    """Is most of what surrounds this shape (a 0/1 mask) plain page?"""
+    ring = cv2.dilate(shape, kernel, iterations=3).astype(bool) & ~shape.astype(bool)
+    return bool(ring.any()) and float(background[ring].mean()) >= ON_PAGE
+
+
+def _thin_strokes(
+    raw: np.ndarray, fg: np.ndarray, kernel: np.ndarray, side: int, drop_arrows: bool
+) -> tuple[np.ndarray, np.ndarray]:
+    """The long thin strokes the clean-up removed: as found, and thickened so they still show once the picture is
+    shrunk. Short ones (specks, printed letters) are left out, and so are straight ones when ``drop_arrows``."""
+    thin = raw & (1 - fg)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(cv2.dilate(thin, kernel), connectivity=8)
+    keep = np.zeros_like(thin)
+    for i in range(1, count):
+        if max(stats[i, cv2.CC_STAT_WIDTH], stats[i, cv2.CC_STAT_HEIGHT]) < THIN_MIN_LENGTH * side:
+            continue
+        stroke = (labels == i) & (thin > 0)
+        if not (drop_arrows and _straight(np.column_stack(np.nonzero(stroke))[:, ::-1])):
+            keep[stroke] = 1
+    width = max(3, round(side / 250))
+    return keep, cv2.dilate(keep, np.ones((width, width), np.uint8))
+
+
+def _printed_arrow(contour: np.ndarray, colour_bgr: np.ndarray, background: np.ndarray, kernel: np.ndarray) -> bool:
+    """The textbook's own label arrow: a long, thin, grey or black bar standing on the page, either solid (it fills its
+    tightest rectangle) or, with an arrowhead that spoils the fill, lying level or upright and straight. A curved stroke
+    (a string, an outline) is neither."""
+    (_, _), (w, h), angle = cv2.minAreaRect(contour)
+    thick, long = min(w, h), max(w, h)
+    if thick <= 0 or long / thick < ARROW_RATIO:
+        return False
+    lab = cv2.cvtColor(colour_bgr.clip(0, 255).astype(np.uint8)[None, None], cv2.COLOR_BGR2LAB)[0, 0].astype(float)
+    if np.hypot(lab[1] - 128, lab[2] - 128) >= WATERMARK_CHROMA * 2:
+        return False
+    solid = cv2.contourArea(contour) >= BAR_FILL * w * h
+    level = min(angle % 90, 90 - angle % 90) <= LEVEL_DEGREES
+    if not (solid or (level and _straight(contour.reshape(-1, 2), percentile=90))):
+        return False
+    shape = np.zeros(background.shape, np.uint8)
+    cv2.drawContours(shape, [contour], -1, 1, cv2.FILLED)
+    return _on_page(shape, background, kernel)
+
+
+def trace(png: bytes, palette: dict[str, str], colours: int = 10, drop_arrows: bool = False) -> Traced:
+    """Cut the objects out, repaint them in ``palette`` (role -> #hex, ``paper`` included), and trace them.
+    ``drop_arrows``: the textbook labels this picture, so its own straight label arrows are dropped."""
     image = _load(png)
     height, width = image.shape[:2]
     background, _ = _background(image)
     kernel = np.ones((3, 3), np.uint8)
-    fg = cv2.morphologyEx((~background).astype(np.uint8), cv2.MORPH_OPEN, kernel)
+    raw = (~background).astype(np.uint8)
+    bodies = cv2.morphologyEx(raw, cv2.MORPH_OPEN, kernel)
+    strokes, thick_strokes = _thin_strokes(raw, bodies, kernel, max(width, height), drop_arrows)
+    fg = bodies | thick_strokes
     min_area = MIN_PART_SHARE * width * height
 
     smooth = cv2.medianBlur(image, 5)
+    if strokes.any():  # the blur would wash a thin line out to page colour: it keeps its own
+        smooth[thick_strokes.astype(bool) & ~bodies.astype(bool)] = (
+            image[strokes.astype(bool)].mean(axis=0)
+        )
     mask = fg.astype(bool)
     pixels = smooth[mask].astype(np.float32)
     if len(pixels) < colours:
@@ -193,7 +270,10 @@ def trace(png: bytes, palette: dict[str, str], colours: int = 10) -> Traced:
             own = np.zeros((height, width), np.uint8)
             cv2.drawContours(own, [c], -1, 1, cv2.FILLED)
             own &= group
-            found.append((area, poly, np.array(cv2.mean(smooth, mask=own)[:3], np.float32)))
+            colour = np.array(cv2.mean(smooth, mask=own)[:3], np.float32)
+            if drop_arrows and _printed_arrow(c, colour, background, kernel):
+                continue
+            found.append((area, poly, colour))
     paint = _repaint(np.array([f[2] for f in found], np.float32), palette) if found else []
     parts = sorted(
         ((area, [(float(x), float(y)) for x, y in poly], role, hex_colour)
@@ -201,7 +281,13 @@ def trace(png: bytes, palette: dict[str, str], colours: int = 10) -> Traced:
         key=lambda p: -p[0],
     )
 
-    count, comp, stats, _ = cv2.connectedComponentsWithStats(fg, connectivity=8)
+    # Obstacles are the bodies of what is drawn: not the printed arrows dropped above, and not a thin string, which
+    # would join two objects into one outline covering both.
+    drawn = np.zeros((height, width), np.uint8)
+    for _, poly, _ in found:
+        cv2.fillPoly(drawn, [poly.astype(np.int32)], 1)
+    drawn = cv2.morphologyEx(drawn & bodies, cv2.MORPH_OPEN, kernel)
+    count, comp, stats, _ = cv2.connectedComponentsWithStats(drawn, connectivity=8)
     big = sorted((i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] >= min_area * 4),
                  key=lambda i: -stats[i, cv2.CC_STAT_AREA])[:MAX_OBJECTS]
     objects = []

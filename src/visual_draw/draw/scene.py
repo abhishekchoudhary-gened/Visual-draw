@@ -82,6 +82,8 @@ class Scene:
     """The smallest unit of a growing sequence (one square, one dot spacing)."""
     picture_text_px: float | None = None
     """For a textbook crop with printed text in it: about how tall that text is once fitted."""
+    callout_misses: list[str] | None = None
+    """For a cutout with callouts: the labels whose point is on no traced part, even after moving it to the nearest."""
 
 
 @dataclass(frozen=True)

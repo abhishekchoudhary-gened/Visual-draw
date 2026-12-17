@@ -12,6 +12,7 @@ like production's render checks, so results compare.
 - ``picture-text``: printed text inside a textbook crop shrunk below the minimum font size (an estimate).
 - ``shape-size``: a shape drawn on its own scale too small to make out, or one unit of a growing sequence (a square, a
   dot spacing) too small to see.
+- ``callout-target``: a cutout's callout pointing at no part of the drawing (the tracer lost the part it names).
 ``repeatable`` (the same spec gives the same bytes) is checked by the pipeline, which draws twice.
 """
 
@@ -81,7 +82,16 @@ def check(scene: Scene, target: Target, png_without_text: bytes) -> list[Check]:
         Check("leader-crossing", not crossings, "; ".join(crossings) or "no arrow runs through another label"),
         _picture_text(scene, target),
         _shape_size(scene, target),
+        _callout_target(scene),
     ]
+
+
+def _callout_target(scene: Scene) -> Check:
+    misses = scene.callout_misses
+    if misses is None:
+        return Check("callout-target", True, "no callouts on a cut-out picture")
+    return Check("callout-target", not misses,
+                 f"pointing at nothing drawn: {', '.join(misses)}" if misses else "every callout points at the drawing")
 
 
 def _shape_size(scene: Scene, target: Target) -> Check:

@@ -59,8 +59,18 @@ Every selected figure takes one of three routes:
   specks, but their long thin arrow lines survive the tracer.
 - Three of the four crops fail `picture-text` (printed words too small on the device), the recurring crop problem.
 
-Fixes these point to (not made yet): a check that every callout points at a traced part (or moves its point to the
-nearest one), and dropping long, thin, grey or black traced strokes, which are the textbook's own leader lines.
+Fixed (same day), and the kite now passes with every arrow on its part:
+- **Thin strokes are kept.** A long line too thin for the tracer's clean-up (the kite's string) is kept and thickened
+  so it shows on the device; short ones (specks, stray printed letters) are still dropped.
+- **Printed arrows are dropped, only from a labelled picture.** When the cutout has callouts, a grey or black bar
+  standing on the page that is solid, or level/upright and straight with a head, is the textbook's own label arrow.
+  Without callouts nothing is dropped: the pen refill a child holds up is a straight grey bar too.
+- **Callouts snap onto the drawing.** A point within 4% of the picture's longer side of a traced part moves onto its
+  edge (the Nose, at the kite's white tip); farther, the new `callout-target` check fails and the ladder falls back to
+  the textbook picture.
+- Label outlines are built from what is drawn, so a string joining kite and reel does not make one outline of both.
+- The check caught the showcase's hand-placed kite points (Nose, Tail off the drawing; 3 of the 6 printed labels): it
+  now uses the model's six points.
 
 Cost: v4 is a longer prompt. Input tokens per chapter rose from 50k to 58k (maths, v3 → v4) and from 63k to 87k
 (science, v2 → v4); output and thinking tokens barely changed.

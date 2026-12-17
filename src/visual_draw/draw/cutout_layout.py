@@ -21,14 +21,14 @@ TRACED_KEEP = 16
 """Traced pictures kept in memory: a figure is traced once and shared by both screens and every draw of it."""
 
 
-def _traced(image: str, palette: dict[str, str], colours: int) -> Traced:
+def _traced(image: str, palette: dict[str, str], colours: int, drop_arrows: bool) -> Traced:
     with open(image, "rb") as fh:
         png = fh.read()
-    key = hashlib.sha256(png + repr((sorted(palette.items()), colours)).encode()).hexdigest()
+    key = hashlib.sha256(png + repr((sorted(palette.items()), colours, drop_arrows)).encode()).hexdigest()
     if key not in _TRACED:
         if len(_TRACED) >= TRACED_KEEP:
             _TRACED.pop(next(iter(_TRACED)))
-        _TRACED[key] = trace(png, palette, colours)
+        _TRACED[key] = trace(png, palette, colours, drop_arrows)
     return _TRACED[key]
 
 
@@ -44,8 +44,38 @@ def _part_at(parts: list[tuple[list[tuple[float, float]], str, str]], x: float, 
     return best
 
 
+SNAP = 0.04
+"""A callout's point off the drawing moves onto the nearest part within this share of the picture's longer side (the
+model aimed at a part the tracer drew a little smaller, or at a thin line); farther, it points at nothing."""
+
+
+def _on_edge(poly: list[tuple[float, float]], x: float, y: float) -> tuple[float, float]:
+    """The point of the polygon's outline nearest to (x, y)."""
+    pts = np.array(poly, np.float64)
+    a, b = pts, np.roll(pts, -1, axis=0)
+    ab = b - a
+    t = np.clip(((x - a[:, 0]) * ab[:, 0] + (y - a[:, 1]) * ab[:, 1]) / np.maximum((ab**2).sum(axis=1), 1e-9), 0, 1)
+    near = a + ab * t[:, None]
+    i = int(np.argmin(((near - (x, y)) ** 2).sum(axis=1)))
+    return float(near[i, 0]), float(near[i, 1])
+
+
+def _anchor(parts, x: float, y: float, snap: float) -> tuple[int, tuple[float, float]] | None:
+    """The part a callout points at, and its point: on the part as given, else moved onto the nearest part within
+    ``snap``; None when no part is that close."""
+    i = _part_at(parts, x, y)
+    contour = np.array(parts[i][0], np.float32)
+    dist = cv2.pointPolygonTest(contour, (x, y), True)
+    if dist >= 0:
+        return i, (x, y)
+    if -dist <= snap:
+        return i, _on_edge(parts[i][0], x, y)
+    return None
+
+
 def compile_cutout(fig: Cutout, fr: Frame, target: Target, theme: Theme, scene: Scene) -> None:
-    traced = _traced(fig.image, theme.colours, fig.colours)
+    # a picture the textbook labels has its own label arrows, which our callouts replace
+    traced = _traced(fig.image, theme.colours, fig.colours, drop_arrows=bool(fig.callouts))
     if not traced.parts:
         raise ValueError("nothing to cut out of the picture")
     # Built by code from the tracer, so the limits a model is held to (40 parts) do not apply: construct directly.
@@ -54,10 +84,15 @@ def compile_cutout(fig: Cutout, fr: Frame, target: Target, theme: Theme, scene: 
                              stroke=None, fill=role, weight="normal")
         for i, (poly, role, _) in enumerate(traced.parts)
     )
-    callouts = []
+    callouts, misses = [], []
+    snap = SNAP * max(traced.width, traced.height)
     for co in fig.callouts:
         x, y = co.at[0] * traced.width, co.at[1] * traced.height
-        callouts.append(Callout(text=co.text, part=f"p{_part_at(traced.parts, x, y)}", at=(x, y)))
+        found = _anchor(traced.parts, x, y, snap)
+        if found is None:
+            misses.append(co.text)
+            found = (_part_at(traced.parts, x, y), (x, y))
+        callouts.append(Callout(text=co.text, part=f"p{found[0]}", at=found[1]))
     diagram = Diagram.model_construct(kind="diagram", parts=parts, callouts=tuple(callouts))
     start = len(scene.prims)
     compile_diagram(diagram, fr, target, theme, scene, outlines=traced.objects)
@@ -67,3 +102,4 @@ def compile_cutout(fig: Cutout, fr: Frame, target: Target, theme: Theme, scene: 
     for i, (_, _, hex_colour) in enumerate(traced.parts):
         scene.prims[start + i] = replace(scene.prims[start + i], fill=hex_colour, fill_style="solid", rough=False)
     scene.engine = f"cutout ({len(parts)} shapes" + (f", {labels})" if callouts else ")")
+    scene.callout_misses = misses if callouts else None
