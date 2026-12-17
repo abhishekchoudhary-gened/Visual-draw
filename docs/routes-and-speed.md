@@ -29,15 +29,35 @@ Every selected figure takes one of three routes:
    kept in `overrides.json` beside the run and applies to every later draw; "Model's choice" removes it. A switch to
    `draw` when the model wrote no spec is refused (it needs a model call), never made silently.
 
-Not done: the model has not yet been called with v4 (no Vertex calls until approved), so how often it chooses
-`cutout`, and how good its callout points are, is still unmeasured.
+### First live run of v4 (2026-12-17, gemini-3.8-flash, 17 calls)
+
+| Chapter | Before (v3 / v2) | v4 | Routes chosen |
+|---|---|---|---|
+| Ganita Prakash 6, ch 1 (maths) | 7 of 7 pass | 7 of 7 pass | the same: 4 draw, 3 crop |
+| Curiosity 6, ch 1 (science) | 7 of 10 pass | 8 of 10 pass | 9 crop, 1 **cutout** (a child at a desk, on a plain page) |
+
+- The model chose `cutout` exactly where it fits: the one figure of an object or person on a plain page. Every
+  landscape, scene and multi-picture figure stayed a crop, as it should: forcing cutout on those makes poor pictures.
+- No callouts yet: none of these figures has labels pointing at its parts, so how well the model places callout points
+  is still untested (a labelled diagram, like the kite in Poorvi 6, unit 5, would test it).
+- The ladder did not have to fall back: every draw and the cutout passed first time.
+- The two science failures are the same as before: crops whose printed words are too small on the device
+  (`picture-text`). Crop is the last route, so the ladder cannot help them; they need a decision (split the picture,
+  or accept it).
+- Every answer validated first time (no repairs, no retries).
+
+Cost: v4 is a longer prompt. Input tokens per chapter rose from 50k to 58k (maths, v3 → v4) and from 63k to 87k
+(science, v2 → v4); output and thinking tokens barely changed.
 
 ### Cheaper model calls
 
 - Each request now starts with what every request shares: the prompt, then the schema (several thousand tokens), then
   the figure's own text and images. Gemini's implicit cache bills a repeated opening at a fraction of the price.
 - The first figure of a run is sent alone, so the opening is cached before the other figures (four at a time) arrive.
-- `usage.cached_tokens` in each run's `specs.json` shows how much was served from the cache. Not yet measured.
+- `usage.cached_tokens` in each run's `specs.json` shows how much was served from the cache. Measured on the first
+  live run: almost nothing (0 of 58k input tokens for maths, 6k of 87k for science). Gemini's implicit cache is
+  best-effort and did not pick up the shared opening here; a real saving would need an explicit cached context for the
+  prompt and schema, which is a change to the backend's model client.
 
 ## Speed: what changed, measured
 
