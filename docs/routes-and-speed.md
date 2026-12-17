@@ -46,6 +46,22 @@ Every selected figure takes one of three routes:
   or accept it).
 - Every answer validated first time (no repairs, no retries).
 
+### Callouts, tested on the kite (Poorvi 6, "The Kites", PDF pages 11–20; 24 calls: 19 extraction, 5 spec)
+
+- 11 figures found, 5 selected. The model chose `cutout` for the kite with labelled parts and `crop` for the other four
+  (scenes, a poem shape with blanks to write in, a page of shaded kites): right on every one.
+- **The model's points are accurate.** All six labels (Nose, Spine, Cover, Kite line, Tail, Reel) were copied exactly,
+  and each point, moved from the padded crop to the tight one, lands on the part the textbook's arrow touches.
+- **The cutout loses two of the parts they point at.** The kite line is a hair-thin stroke, and the nose's tip is
+  white: the tracer drops both, so "Kite line" and "Nose" point at empty page. The checks did not notice: no check yet
+  asks whether a callout points at the drawing.
+- **The textbook's own arrows leave grey stubs** beside our leaders (Cover, Tail): the printed labels are dropped as
+  specks, but their long thin arrow lines survive the tracer.
+- Three of the four crops fail `picture-text` (printed words too small on the device), the recurring crop problem.
+
+Fixes these point to (not made yet): a check that every callout points at a traced part (or moves its point to the
+nearest one), and dropping long, thin, grey or black traced strokes, which are the textbook's own leader lines.
+
 Cost: v4 is a longer prompt. Input tokens per chapter rose from 50k to 58k (maths, v3 → v4) and from 63k to 87k
 (science, v2 → v4); output and thinking tokens barely changed.
 
