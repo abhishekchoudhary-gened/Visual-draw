@@ -84,6 +84,9 @@ class Scene:
     """For a textbook crop with printed text in it: about how tall that text is once fitted."""
     callout_misses: list[str] | None = None
     """For a cutout with callouts: the labels whose point is on no traced part, even after moving it to the nearest."""
+    look: dict[str, str | int | float] | None = None
+    """What the figure's colour and outline came to, in closed names and numbers (``colour``, ``outline`` and, for a
+    cutout, its shapes, colour roles and repaint shift); None for a drawn figure, which is all theme colours and crayon."""
 
 
 @dataclass(frozen=True)

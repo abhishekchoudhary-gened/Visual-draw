@@ -7,6 +7,7 @@ replaces the model's, and ``redraw_figure`` applies one without calling the mode
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 from PIL import Image
@@ -141,7 +142,8 @@ def redraw_figure(data_dir: Path, run_id: str, figure_id: str, route: Route | No
     extracted = json.loads((root / "extract" / "result.json").read_text(encoding="utf-8"))
     group = next(g for g in extracted["groups"] if g["id"] == figure_id)
     _save_override(root, figure_id, route)
-    figures[figure_id] = _draw_one(f, answer, group, run, root, data_dir, load_theme(), route)
+    no_call = {"cached": True, "seconds": 0.0, "calls": 0}  # drawn again from the saved answer
+    figures[figure_id] = _draw_one(f, answer | {"model": no_call}, group, run, root, data_dir, load_theme(), route)
     update(figures=list(figures.values()), counts=_counts(run.counts, figures.values()))
     return figures[figure_id]
 
@@ -150,16 +152,22 @@ def _draw_one(
     f: FigureResult, answer: dict, group: dict, run: Run, root: Path, data_dir: Path, theme: Theme,
     forced: Route | None = None,
 ) -> FigureResult:
+    model = answer.get("model", {})
     if "error" in answer:
-        return f.model_copy(update={"stage": "spec", "ok": False, "decision": None, "decision_why": answer["error"]})
+        return f.model_copy(update={"stage": "spec", "ok": False, "decision": None, "decision_why": answer["error"],
+                                    "model": model, "timings": {"model": model.get("seconds", 0.0)}})
+    started = time.perf_counter()
     reply = SpecReply.model_validate(answer["reply"])
     fig_dir = root / "drawn" / f.id.replace(":", "-").replace("/", "-")
     fig_dir.mkdir(parents=True, exist_ok=True)
     shown = [root / "extract" / c.get("tight_file", c["file"]) for c in group["crops"]]
     picture = _group_picture(shown, fig_dir / "group.png")
+    picture_s = time.perf_counter() - started
     spec_id = "".join(ch if ch.isalnum() else "-" for ch in f.id.lower()).strip("-")
     base = {"id": spec_id, "title": reply.title, "caption": reply.caption, "source": _source(run, group)}
+    routed = time.perf_counter()
     chosen = choose(reply, group["crops"], picture, base, fig_dir, data_dir, theme, forced)
+    routes_s = time.perf_counter() - routed
     if chosen.spec is not None:
         (fig_dir / "spec.json").write_text(chosen.spec.model_dump_json(indent=2), encoding="utf-8")
     return f.model_copy(update={
@@ -167,4 +175,8 @@ def _draw_one(
         "kind": chosen.spec.figure.kind if chosen.spec else "", "results": chosen.results,
         "spec": chosen.spec.model_dump(mode="json") if chosen.spec else {}, "decision": reply.decision,
         "decision_why": reply.why, "route": chosen.route, "reviewer_route": forced, "attempts": chosen.attempts,
+        "model": model, "timings": {
+            "model": model.get("seconds", 0.0), "picture": round(picture_s, 3), "routes": round(routes_s, 3),
+            "total": round(model.get("seconds", 0.0) + time.perf_counter() - started, 3),
+        },
     })

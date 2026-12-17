@@ -42,6 +42,12 @@ class TargetResult(BaseModel):
     engine: str = ""
     rows: int = 0
     solver_ms: float = 0
+    seconds: float = 0
+    """Wall-clock time to lay it out, render and check it on this screen."""
+    look: dict = Field(default_factory=dict)
+    """What its colour and outline came to: ``colour`` (theme, repainted, as printed), ``outline`` (crayon, none) and,
+    for a cutout, its shapes, colour roles and repaint shift (how far the colours moved; under about 10 it looks much like
+    the printed picture)."""
 
 
 class Attempt(BaseModel):
@@ -51,6 +57,8 @@ class Attempt(BaseModel):
     ok: bool
     why: str
     """Why it passed, or what failed (a check per screen, or why it could not be tried)."""
+    seconds: float = 0
+    """Wall-clock time this route took: its feasibility check, or its draw on both screens."""
 
 
 class FigureResult(BaseModel):
@@ -91,6 +99,11 @@ class FigureResult(BaseModel):
     """What production has for it: its target, review state, model and device image (Stage 6)."""
     results: dict[str, TargetResult] = Field(default_factory=dict)
     """screen (web, device) -> result."""
+    model: dict = Field(default_factory=dict)
+    """The model's work for it: seconds (repairs included), calls, repairs, retries and tokens; ``cached`` when its
+    answer came from the cache with no call."""
+    timings: dict[str, float] = Field(default_factory=dict)
+    """Seconds per step: ``model``, ``picture`` (the group's picture), ``routes`` (every route tried), ``total``."""
 
 
 class Progress(BaseModel):

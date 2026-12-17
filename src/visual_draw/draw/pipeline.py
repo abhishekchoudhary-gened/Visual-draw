@@ -5,6 +5,7 @@ A figure is usually one picture; panels that do not fit a screen readably are se
 from __future__ import annotations
 
 import hashlib
+import time
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -36,6 +37,10 @@ class Drawn:
     solver_ms: float = 0
     error: str = ""
     repeatable: Check | None = None
+    look: dict[str, str | int | float] | None = None
+    """What its colour and outline came to (``Scene.look``)."""
+    seconds: float = 0.0
+    """Wall-clock time to lay it out, render and check it (both draws when verified)."""
 
     @property
     def svg(self) -> str:
@@ -83,15 +88,18 @@ def _once(spec: SceneSpec, name: TargetName, theme: Theme) -> Drawn:
         pages.append(Page(svg, png, jpeg, check(scene, target, to_png(bare, theme))))
     first = scenes[0]
     engine = first.engine if len(scenes) == 1 else f"{len(scenes)} pages, {first.engine.split(', ', 1)[1]}"
-    return Drawn(name, pages, engine, first.rows, sum(s.solver_ms for s in scenes))
+    return Drawn(name, pages, engine, first.rows, sum(s.solver_ms for s in scenes), look=first.look)
 
 
 def draw(spec: SceneSpec, name: TargetName, theme: Theme, verify: bool = True) -> Drawn:
+    started = time.perf_counter()
     first = _once(spec, name, theme)
+    first.seconds = round(time.perf_counter() - started, 3)
     if first.error or not verify:
         return first
     again = _once(spec, name, theme)
     digest = lambda d: hashlib.sha256(b"".join(p.png + p.jpeg for p in d.pages)).hexdigest()  # noqa: E731
     same = digest(first) == digest(again)
     first.repeatable = Check("repeatable", same, "drawn twice, same bytes" if same else "drawn twice, the bytes differ")
+    first.seconds = round(time.perf_counter() - started, 3)
     return first

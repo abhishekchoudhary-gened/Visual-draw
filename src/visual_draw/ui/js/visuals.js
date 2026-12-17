@@ -57,6 +57,40 @@ function image(path, alt, group, cls = '') {
     onkeydown: (e) => { if (e.key === 'Enter') openViewer(group, group.findIndex((g) => g.path === path)); } });
 }
 
+const secs = (s) => `${(s ?? 0).toFixed(s >= 10 ? 0 : 1)} s`;
+const kTokens = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n ?? 0}`);
+
+// Where the figure's time went: the model call (repairs included), building its picture, and the routes tried.
+function timingLine(f) {
+  const t = f.timings;
+  if (!t || !Object.keys(t).length) return '';
+  const m = f.model ?? {};
+  const model = m.cached ? 'model: cached answer, no call'
+    : `model ${secs(t.model)} (${m.calls ?? 0} call${m.calls === 1 ? '' : 's'}` +
+      (m.repairs ? `, ${m.repairs} repair${m.repairs === 1 ? '' : 's'}` : '') +
+      (m.retries ? `, ${m.retries} retr${m.retries === 1 ? 'y' : 'ies'}` : '') +
+      (m.output_tokens != null ? `, ${kTokens(m.input_tokens)} in / ${kTokens(m.output_tokens)} out / ${kTokens(m.thinking_tokens)} thinking` : '') + ')';
+  const parts = [model];
+  if (t.picture != null) parts.push(`picture ${secs(t.picture)}`);
+  if (t.routes != null) parts.push(`routes ${secs(t.routes)}`);
+  if (t.total != null) parts.push(`total ${secs(t.total)}`);
+  return el('div', { class: 'timing' }, el('b', {}, 'Time: '), parts.join(' · '));
+}
+
+// What the figure's colour and outline came to on the web picture.
+function lookLine(f) {
+  const look = f.results?.web?.look;
+  if (!look || !look.colour) return '';
+  const colour = { theme: 'redrawn in theme colours', repainted: 'repainted in theme hues, shading kept', 'as printed': 'textbook colours, unchanged' }[look.colour] ?? look.colour;
+  const outline = { crayon: 'crayon outlines', none: 'no outline drawn' }[look.outline] ?? look.outline;
+  const parts = [colour, outline];
+  if (look.shapes != null) parts.push(`${look.shapes} shapes`);
+  if (look.roles) parts.push(`colours ${look.roles}`);
+  if (look.shift != null) parts.push(`colour shift ${look.shift}` + (look.shift < 10 ? ' (close to the printed picture)' : ''));
+  if (look.callouts) parts.push(`${look.callouts} callouts`);
+  return el('div', { class: 'look' }, el('b', {}, 'Colour & outline: '), parts.join(' · '));
+}
+
 function screenCell(result, screen, waiting, group) {
   if (!result) return el('div', { class: 'cell' }, el('div', { class: 'none' }, waiting));
   const pages = result.pages?.length ? result.pages : [result.files];
@@ -69,6 +103,7 @@ function screenCell(result, screen, waiting, group) {
     el('ul', { class: 'checks' }, ...result.checks.map((c) => el('li', { class: c.ok ? 'pass' : 'fail', title: c.detail }, c.name))),
     failed.length ? el('div', { class: 'why-failed' }, ...failed.map((c) => el('div', {}, el('b', {}, `${c.name}: `), c.detail))) : '',
     el('div', { class: 'meta' }, `${result.engine}` + (result.solver_ms ? ` · solver ${result.solver_ms} ms` : '') +
+      (result.seconds ? ` · drawn in ${result.seconds.toFixed(2)} s` : '') +
       (result.files.jpeg ? ' · baseline JPEG' : '')));
 }
 
@@ -127,6 +162,8 @@ function figureRow(f) {
     figureFlow(f),
     f.reason ? el('div', { class: 'reason' }, `Why ${f.role}: ${f.reason}`) : '',
     f.decision_why ? el('div', { class: 'reason' }, `${{ crop: 'Keep the textbook picture', draw: 'Draw from a spec', cutout: 'Cut it out' }[f.decision] ?? 'No answer'}: ${f.decision_why}`) : '',
+    timingLine(f),
+    lookLine(f),
     routePanel(f, current.id, (figure) => {
       current.figures = current.figures.map((g) => (g.id === figure.id ? figure : g));
       drawVisuals(current);

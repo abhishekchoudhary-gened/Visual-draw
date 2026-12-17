@@ -4,6 +4,7 @@ the part under it, and lay it all out as a diagram, with the objects' outlines a
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from dataclasses import replace
 
 import cv2
@@ -103,3 +104,12 @@ def compile_cutout(fig: Cutout, fr: Frame, target: Target, theme: Theme, scene: 
         scene.prims[start + i] = replace(scene.prims[start + i], fill=hex_colour, fill_style="solid", rough=False)
     scene.engine = f"cutout ({len(parts)} shapes" + (f", {labels})" if callouts else ")")
     scene.callout_misses = misses if callouts else None
+    roles = Counter(role for _, role, _ in traced.parts)
+    scene.look = {
+        "colour": "repainted",  # each area takes its nearest theme hue at its own lightness: the shading stays
+        "outline": "none",  # the areas are filled solid with exact edges; no outline is drawn around them
+        "shapes": len(parts),
+        "roles": ",".join(f"{r}:{n}" for r, n in roles.most_common()),
+        "shift": traced.shift,
+        "callouts": len(callouts),
+    }

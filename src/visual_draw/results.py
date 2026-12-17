@@ -22,6 +22,7 @@ def save_drawn(drawn: Drawn, fig_dir: Path, data_dir: Path) -> TargetResult:
         pages.append(files)
     return TargetResult(
         ok=drawn.ok, problems=drawn.problems, files=pages[0] if pages else {}, pages=pages, engine=drawn.engine,
-        rows=drawn.rows, solver_ms=drawn.solver_ms,
+        rows=drawn.rows, solver_ms=drawn.solver_ms, seconds=drawn.seconds,
+        look=drawn.look or ({"colour": "theme", "outline": "crayon"} if drawn.pages else {}),
         checks=[CheckResult(name=c.name, ok=c.ok, detail=c.detail) for c in drawn.checks],
     )

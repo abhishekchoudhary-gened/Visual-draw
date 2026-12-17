@@ -75,6 +75,9 @@ class Traced:
     """(polygon, colour role, #hex in that role's hue at the area's own lightness), in pixels, biggest first."""
     objects: list[list[tuple[float, float]]]
     """One convex outline per object, biggest first."""
+    shift: float = 0.0
+    """How far the repaint moved the picture's colours: the area-weighted mean CIE76 distance (Lab, 0-100+) between each
+    area's own colour and its repainted one. Under about 10 the cut-out looks much like the printed picture."""
 
 
 def _load(png: bytes) -> np.ndarray:
@@ -294,4 +297,17 @@ def trace(png: bytes, palette: dict[str, str], colours: int = 10, drop_arrows: b
     for i in big:
         hull = cv2.convexHull(cv2.findNonZero((comp == i).astype(np.uint8))).reshape(-1, 2)
         objects.append([(float(x), float(y)) for x, y in hull])
-    return Traced(width, height, [(p, r, h) for _, p, r, h in parts], objects)
+    shift = _shift([f[0] for f in found], [f[2] for f in found], [h for _, h in paint]) if found else 0.0
+    return Traced(width, height, [(p, r, h) for _, p, r, h in parts], objects, shift)
+
+
+def _lab(bgr: np.ndarray) -> np.ndarray:
+    """8-bit BGR colours as CIE Lab (L 0-100, a and b about -128..127)."""
+    lab = cv2.cvtColor(bgr.clip(0, 255).astype(np.uint8)[None], cv2.COLOR_BGR2LAB)[0].astype(np.float32)
+    return np.column_stack([lab[:, 0] * 100 / 255, lab[:, 1] - 128, lab[:, 2] - 128])
+
+
+def _shift(areas: list[float], own_bgr: list[np.ndarray], repainted: list[str]) -> float:
+    new = np.array([[int(h[i : i + 2], 16) for i in (5, 3, 1)] for h in repainted], np.float32)
+    distance = np.linalg.norm(_lab(np.array(own_bgr, np.float32)) - _lab(new), axis=1)
+    return round(float(np.average(distance, weights=np.array(areas, np.float64))), 1)

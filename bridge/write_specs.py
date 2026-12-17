@@ -19,6 +19,8 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -40,6 +42,27 @@ from gened_llm import (  # noqa: E402
 
 REQUEST_TIMEOUT_S = 180
 PARALLEL = 4
+_LOCK = threading.Lock()
+
+
+USAGE_COUNTS = ("calls", "input_tokens", "output_tokens", "thinking_tokens", "cached_tokens", "repairs", "retries")
+
+
+def _add(total: Usage, part: Usage) -> None:
+    """Fold one figure's usage into the run's, under a lock: the figures run on a thread pool."""
+    with _LOCK:
+        for name in USAGE_COUNTS:
+            setattr(total, name, getattr(total, name) + getattr(part, name))
+        for prompt, n in part.by_prompt.items():
+            total.by_prompt[prompt] = total.by_prompt.get(prompt, 0) + n
+        total.served_models |= part.served_models
+
+
+def _timing(usage: Usage, started: float) -> dict:
+    """One figure's model work: wall-clock seconds (repairs and retries included), calls and tokens."""
+    return {"cached": False, "seconds": round(time.perf_counter() - started, 2)} | {
+        name: getattr(usage, name) for name in USAGE_COUNTS
+    }
 
 
 def main() -> None:
@@ -65,19 +88,24 @@ def main() -> None:
         basis = [[hashlib.sha256(b).hexdigest() for b in images], context]
         key = sha256_json([basis, prompt_sha, client.model_id])
         cached = store.cached("scene_spec", key, basis)
+        mine = Usage()
+        started = time.perf_counter()
         if cached is None:
             try:
                 result = structured(
-                    client, usage, prompt_name=prompt_name, instructions=prompt_text,
+                    client, mine, prompt_name=prompt_name, instructions=prompt_text,
                     parts=[schema, json.dumps(context, ensure_ascii=False), *(Image(b) for b in images)],
                     output=SpecReplyParsed, schema_model=SpecReplyWire,
                     data_class=DataClass.CONTENT, destination=Destination.GLOBAL_MODEL_ENDPOINT,
                 )
             except Exception as exc:  # noqa: BLE001 - one figure's failure is reported, the others go on
-                return {"id": fig["id"], "error": f"{type(exc).__name__}: {exc}"[:600]}
+                _add(usage, mine)
+                return {"id": fig["id"], "error": f"{type(exc).__name__}: {exc}"[:600], "model": _timing(mine, started)}
             cached = result.value.reply().model_dump(mode="json")
             store.remember_generation("scene_spec", key, cached, result.raw, result.model_version, basis)
-        return {"id": fig["id"], "reply": cached}
+            _add(usage, mine)
+            return {"id": fig["id"], "reply": cached, "model": _timing(mine, started)}
+        return {"id": fig["id"], "reply": cached, "model": {"cached": True, "seconds": 0.0, "calls": 0}}
 
     results = []
     print(f"PROGRESS spec 0 {len(figures)}", file=sys.stderr, flush=True)

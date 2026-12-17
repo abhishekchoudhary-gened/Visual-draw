@@ -12,6 +12,7 @@ the figure shows how it fares, failing checks included.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -69,15 +70,17 @@ def choose(
     for n, route in enumerate(routes, start=1):
         last = n == len(routes)
         note = ""
+        started = time.perf_counter()
+        took = lambda: round(time.perf_counter() - started, 3)  # noqa: E731, B023  # read inside this iteration
         if route == "draw":
             if reply.figure is None:
-                attempts.append(Attempt(route=route, ok=False, why="the model wrote no figure to draw"))
+                attempts.append(Attempt(route=route, ok=False, why="the model wrote no figure to draw", seconds=took()))
                 continue
             figure = reply.figure
         elif route == "cutout":
             check = feasible(picture.read_bytes())
             if not check.ok and not forced:
-                attempts.append(Attempt(route=route, ok=False, why=f"cannot be cut out: {check.reason}"))
+                attempts.append(Attempt(route=route, ok=False, why=f"cannot be cut out: {check.reason}", seconds=took()))
                 continue
             callouts, dropped = callouts_for(reply, crops)
             note = f" ({dropped} callout{'s' if dropped != 1 else ''} fell outside the picture)" if dropped else ""
@@ -88,7 +91,8 @@ def choose(
         drawn = {t: draw(spec, t, theme, verify=False) for t in TARGETS}
         ok = all(d.ok for d in drawn.values())
         failed = "; ".join(f"{t}: {', '.join(d.problems)}" for t, d in drawn.items() if not d.ok)
-        attempts.append(Attempt(route=route, ok=ok, why=("passed every check on both screens" if ok else failed) + note))
+        attempts.append(Attempt(route=route, ok=ok, why=("passed every check on both screens" if ok else failed) + note,
+                                seconds=took()))
         if ok or last:
             return Chosen(route, spec, {t: save_drawn(d, fig_dir, data_dir) for t, d in drawn.items()}, attempts)
     return Chosen(None, None, {}, attempts)

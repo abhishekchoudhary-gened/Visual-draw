@@ -48,4 +48,5 @@ def compile_crop(fig: Crop, fr: Frame, target: Target, theme: Theme, scene: Scen
     scene.prims.append(Prim("image", None, None, 0, rect=box, href=base64.b64encode(out.getvalue()).decode()))
     scene.blocks.append(("picture", box))
     scene.engine = f"textbook crop ×{scale:.2f}"
+    scene.look = {"colour": "as printed", "outline": "none", "scale": round(scale, 2)}
     scene.picture_text_px = PRINTED_TEXT_PX * scale if fig.has_text else None

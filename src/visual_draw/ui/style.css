@@ -206,3 +206,7 @@ h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .attempts { margin: 4px 0 0; padding-left: 20px; font-size: 12px; }
 .attempts li.pass { color: var(--good, #2a7a2a); }
 .attempts li.fail { color: var(--bad); }
+
+.figure .timing, .figure .look { font-size: 12px; margin: 2px 0 6px; color: var(--muted); }
+.figure .timing b, .figure .look b { color: inherit; font-weight: 600; }
+.attempts .secs { color: var(--muted); }

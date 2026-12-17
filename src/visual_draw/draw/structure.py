@@ -8,7 +8,7 @@ whole graph shrinks, and the text-size check decides whether that is still reada
 
 from __future__ import annotations
 
-from itertools import product
+from itertools import pairwise, product
 
 from visual_draw.draw.measure import TextBox, measure
 from visual_draw.draw.node import call
@@ -70,24 +70,31 @@ def _graph(fig: Structure, direction: str, wrap_w: float, target: Target, seed: 
 
 
 def _label_spot(route, lb: TextBox, routes, scene: Scene, off: float) -> Box:
-    """Beside one of the arrow's straight runs, longest first: right then left of a vertical run, above then below a
-    horizontal one. The first spot that touches no line, box or text wins; else the first candidate (the checks then
+    """Beside one of the arrow's straight runs, longest first, at its middle, then a quarter and three quarters along:
+    right then left of a vertical run, above then below a horizontal one. The spot that touches the fewest lines,
+    boxes and texts wins, the earliest among equals (on a small screen every spot may touch something; the checks then
     report it)."""
     candidates = []
-    for a, b in sorted(zip(route, route[1:]), key=lambda s: -(abs(s[1][0] - s[0][0]) + abs(s[1][1] - s[0][1]))):
-        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-        if abs(b[0] - a[0]) < abs(b[1] - a[1]):
-            candidates += [Box(mx + off, my - lb.height / 2, lb.width, lb.height),
-                           Box(mx - off - lb.width, my - lb.height / 2, lb.width, lb.height)]
-        else:
-            candidates += [Box(mx - lb.width / 2, my - lb.height - off * 0.3, lb.width, lb.height),
-                           Box(mx - lb.width / 2, my + off * 0.3, lb.width, lb.height)]
+    for a, b in sorted(pairwise(route), key=lambda s: -(abs(s[1][0] - s[0][0]) + abs(s[1][1] - s[0][1]))):
+        for t in (0.5, 0.25, 0.75):
+            mx, my = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            if abs(b[0] - a[0]) < abs(b[1] - a[1]):
+                candidates += [
+                    Box(mx + off, my - lb.height / 2, lb.width, lb.height),
+                    Box(mx - off - lb.width, my - lb.height / 2, lb.width, lb.height),
+                ]
+            else:
+                candidates += [
+                    Box(mx - lb.width / 2, my - lb.height - off * 0.3, lb.width, lb.height),
+                    Box(mx - lb.width / 2, my + off * 0.3, lb.width, lb.height),
+                ]
     taken = [t.box for t in scene.texts] + [b for _, b in scene.blocks]
-    for box in candidates:
-        clear_of_lines = not any(segment_hits_box(p, q, box) for r in routes for p, q in zip(r, r[1:]))
-        if clear_of_lines and not any(boxes_overlap(box, t) for t in taken):
-            return box
-    return candidates[0]
+    segments = [seg for r in routes for seg in pairwise(r)]
+
+    def touches(box: Box) -> int:
+        return sum(segment_hits_box(p, q, box) for p, q in segments) + sum(boxes_overlap(box, t) for t in taken)
+
+    return min(candidates, key=touches)
 
 
 def compile_structure(fig: Structure, fr: Frame, target: Target, theme: Theme, scene: Scene) -> None:

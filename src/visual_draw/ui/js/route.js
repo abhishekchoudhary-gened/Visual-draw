@@ -37,6 +37,6 @@ export function routePanel(f, runId, onChanged) {
       el('label', { class: 'route-pick' }, 'Route: ', select), status),
     f.attempts?.length
       ? el('ol', { class: 'attempts' }, ...f.attempts.map((a) => el('li', { class: a.ok ? 'pass' : 'fail' },
-        el('b', {}, a.route), `: ${a.why}`)))
+        el('b', {}, a.route), `: ${a.why}`, a.seconds ? el('span', { class: 'secs' }, ` (${a.seconds.toFixed(2)} s)`) : '')))
       : '');
 }
