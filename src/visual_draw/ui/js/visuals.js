@@ -1,6 +1,7 @@
 // The Visuals tab: a summary of the run's figures, filters, and one row per figure (textbook | production | web | device).
 import { $, el, file } from './dom.js';
 import { figureFlow } from './flow.js';
+import { routePanel } from './route.js';
 import { openViewer } from './viewer.js';
 
 const drawn = (f) => Boolean(f.results?.web && f.results?.device);
@@ -8,7 +9,8 @@ const failing = (f) => (drawn(f) && !f.ok) || Boolean(f.selected !== false && f.
 
 export const FILTERS = [
   ['all', 'All', () => true],
-  ['redrawn', 'Redrawn', (f) => f.kind && f.kind !== 'crop'],
+  ['redrawn', 'Redrawn', (f) => f.kind && !['crop', 'cutout'].includes(f.kind)],
+  ['cutout', 'Cut out', (f) => f.kind === 'cutout'],
   ['kept', 'Kept picture', (f) => f.kind === 'crop'],
   ['passing', 'Passing', (f) => drawn(f) && f.ok],
   ['failing', 'Failing', failing],
@@ -29,7 +31,8 @@ function summary(figures) {
   const stat = (n, label, cls = '') => el('div', { class: `stat ${cls}`.trim() }, el('b', {}, String(n)), label);
   return el('div', { class: 'summary-strip' },
     stat(chosen.length, 'selected'),
-    stat(chosen.filter((f) => f.kind && f.kind !== 'crop').length, 'redrawn'),
+    stat(chosen.filter((f) => f.kind && !['crop', 'cutout'].includes(f.kind)).length, 'redrawn'),
+    stat(chosen.filter((f) => f.kind === 'cutout').length, 'cut out'),
     stat(chosen.filter((f) => f.kind === 'crop').length, 'kept picture'),
     stat(chosen.filter((f) => drawn(f) && f.ok).length, 'pass on both screens', 'good'),
     stat(chosen.filter(failing).length, 'failing', chosen.some(failing) ? 'bad' : ''),
@@ -123,8 +126,12 @@ function figureRow(f) {
     el('div', { class: 'source' }, f.source),
     figureFlow(f),
     f.reason ? el('div', { class: 'reason' }, `Why ${f.role}: ${f.reason}`) : '',
-    f.decision_why ? el('div', { class: 'reason' }, `${f.decision === 'crop' ? 'Kept the textbook picture' : f.decision === 'draw' ? 'Drawn from a spec' : 'No spec'}: ${f.decision_why}`) : '',
-    f.kind ? el('details', { class: 'spec' }, el('summary', {}, 'scene spec'), el('pre', {}, JSON.stringify(f.spec, null, 2))) : '',
+    f.decision_why ? el('div', { class: 'reason' }, `${{ crop: 'Keep the textbook picture', draw: 'Draw from a spec', cutout: 'Cut it out' }[f.decision] ?? 'No answer'}: ${f.decision_why}`) : '',
+    routePanel(f, current.id, (figure) => {
+      current.figures = current.figures.map((g) => (g.id === figure.id ? figure : g));
+      drawVisuals(current);
+    }),
+    f.kind && f.kind !== 'crop' ? el('details', { class: 'spec' }, el('summary', {}, 'scene spec'), el('pre', {}, JSON.stringify(f.spec, null, 2))) : '',
     el('div', { class: 'compare' },
       el('div', { class: 'cell crops' }, ...(crops.length ? crops.map((c) => image(c, 'textbook figure', group)) : [el('div', { class: 'none' }, 'no crop')])),
       productionCell(f, group),

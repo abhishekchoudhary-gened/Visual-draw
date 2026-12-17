@@ -2,7 +2,7 @@
   "name": "visual-draw-layout",
   "private": true,
   "type": "module",
-  "description": "Penrose layout worker: one JSON job on stdin, shape positions on stdout.",
+  "description": "Layout and paint worker (ELK, Penrose, rough.js): one JSON job per line on stdin, one answer per line on stdout.",
   "dependencies": {
     "@penrose/core": "^3.3.1",
     "elkjs": "^0.12.2",

@@ -1,5 +1,7 @@
-"""Stage 4 of a chapter run: the model writes a scene spec for each selected figure (or keeps the textbook crop), then
-the compiler draws it on both screens and checks it. Works on any run that has finished selection.
+"""Stage 4 of a chapter run: the model chooses each selected figure's route (draw, with its scene spec; cutout; or
+crop), then code tries that route on both screens, falling back down the ladder when it fails a check (``routes.py``).
+Works on any run that has finished selection. A reviewer's route for a figure (``overrides.json`` beside the run)
+replaces the model's, and ``redraw_figure`` applies one without calling the model.
 """
 
 from __future__ import annotations
@@ -9,16 +11,35 @@ from pathlib import Path
 
 from PIL import Image
 
-from visual_draw.draw.pipeline import draw
-from visual_draw.draw.spec import Crop, SceneSpec, Source, SpecReply
+from visual_draw.draw import node
+from visual_draw.draw.spec import Source, SpecReply
 from visual_draw.extract import ExtractError, write_specs
-from visual_draw.results import save_drawn
-from visual_draw.runs import FigureResult, Progress, Run, load_run, run_dir
+from visual_draw.routes import ROUTES, Route, choose
+from visual_draw.runs import Counts, FigureResult, Progress, Run, load_run, run_dir
 from visual_draw.settings import Settings
-from visual_draw.theme import load_theme
+from visual_draw.theme import Theme, load_theme
 
-PROMPT = Path(__file__).parent / "prompts" / "scene_spec_v3.md"
+PROMPT = Path(__file__).parent / "prompts" / "scene_spec_v4.md"
 GAP_PX = 24
+OVERRIDES = "overrides.json"
+
+
+class NeedsModel(ValueError):
+    """What was asked needs a model call, which is never made without a person asking for one."""
+
+
+def load_overrides(root: Path) -> dict[str, Route]:
+    path = root / OVERRIDES
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def _save_override(root: Path, figure_id: str, route: Route | None) -> None:
+    overrides = load_overrides(root)
+    if route is None:
+        overrides.pop(figure_id, None)
+    else:
+        overrides[figure_id] = route
+    (root / OVERRIDES).write_text(json.dumps(overrides, indent=1), encoding="utf-8")
 
 
 def _group_picture(paths: list[Path], out: Path) -> Path:
@@ -80,37 +101,70 @@ def spec_and_draw(data_dir: Path, run_id: str, settings: Settings, update) -> No
     specs_meta = json.loads((root / "specs" / "specs.json").read_text(encoding="utf-8"))
 
     theme = load_theme()
+    overrides = load_overrides(root)
     figures = {f.id: f for f in run.figures}
-    for n, f in enumerate(chosen, start=1):
-        update(stage="checks", progress=Progress(stage="draw", done=n - 1, total=len(chosen)))
-        figures[f.id] = _draw_one(f, answers[f.id], groups[f.id], run, root, data_dir, theme)
-        update(figures=list(figures.values()))
-    drawn = [figures[f.id] for f in chosen]
-    done = sum(f.ok for f in drawn)
-    counts = run.counts.model_copy(update={"done": done, "failed": len(drawn) - done})
+    try:
+        for n, f in enumerate(chosen, start=1):
+            update(stage="checks", progress=Progress(stage="draw", done=n - 1, total=len(chosen)))
+            figures[f.id] = _draw_one(f, answers[f.id], groups[f.id], run, root, data_dir, theme, overrides.get(f.id))
+            update(figures=list(figures.values()))
+    finally:
+        node.stop()  # give the worker's memory back between runs
     models = run.models | {"spec_model": specs_meta["model"], "spec_prompt": specs_meta["prompt"],
                            "spec_usage": specs_meta["usage"]}
-    update(stage="checks", finished=True, progress=None, counts=counts, models=models)
+    update(stage="checks", finished=True, progress=None, counts=_counts(run.counts, figures.values()), models=models)
 
 
-def _draw_one(f: FigureResult, answer: dict, group: dict, run: Run, root: Path, data_dir: Path, theme) -> FigureResult:
+def _counts(counts: Counts, figures) -> Counts:
+    drawn = [f for f in figures if f.selected]
+    done = sum(f.ok for f in drawn)
+    return counts.model_copy(update={"done": done, "failed": len(drawn) - done})
+
+
+def redraw_figure(data_dir: Path, run_id: str, figure_id: str, route: Route | None, update) -> FigureResult:
+    """Draw one figure again on the route a reviewer chose (None: back to the model's choice), from the model's saved
+    answer: no model call. Raises ``KeyError`` for an unknown figure and ``NeedsModel`` when the route needs a spec
+    the model has not written."""
+    if route is not None and route not in ROUTES:
+        raise ValueError(f"route must be one of {ROUTES}")
+    root = run_dir(data_dir, run_id)
+    run = load_run(data_dir, run_id)
+    figures = {f.id: f for f in run.figures}
+    f = figures[figure_id]
+    specs = root / "specs" / "specs.json"
+    answers = {a["id"]: a for a in json.loads(specs.read_text(encoding="utf-8"))["figures"]} if specs.is_file() else {}
+    answer = answers.get(figure_id)
+    if not f.selected or answer is None or "error" in answer:
+        raise NeedsModel("the model has not answered for this figure yet: draw the run first")
+    if route == "draw" and SpecReply.model_validate(answer["reply"]).figure is None:
+        raise NeedsModel("drawing it needs a scene spec, and the model chose not to write one: that is one model call")
+    extracted = json.loads((root / "extract" / "result.json").read_text(encoding="utf-8"))
+    group = next(g for g in extracted["groups"] if g["id"] == figure_id)
+    _save_override(root, figure_id, route)
+    figures[figure_id] = _draw_one(f, answer, group, run, root, data_dir, load_theme(), route)
+    update(figures=list(figures.values()), counts=_counts(run.counts, figures.values()))
+    return figures[figure_id]
+
+
+def _draw_one(
+    f: FigureResult, answer: dict, group: dict, run: Run, root: Path, data_dir: Path, theme: Theme,
+    forced: Route | None = None,
+) -> FigureResult:
     if "error" in answer:
         return f.model_copy(update={"stage": "spec", "ok": False, "decision": None, "decision_why": answer["error"]})
     reply = SpecReply.model_validate(answer["reply"])
     fig_dir = root / "drawn" / f.id.replace(":", "-").replace("/", "-")
     fig_dir.mkdir(parents=True, exist_ok=True)
-    if reply.decision == "crop":
-        shown = [root / "extract" / c.get("tight_file", c["file"]) for c in group["crops"]]
-        picture = _group_picture(shown, fig_dir / "group.png")
-        figure = Crop(image=str(picture), has_text=reply.has_text)
-    else:
-        figure = reply.figure
+    shown = [root / "extract" / c.get("tight_file", c["file"]) for c in group["crops"]]
+    picture = _group_picture(shown, fig_dir / "group.png")
     spec_id = "".join(ch if ch.isalnum() else "-" for ch in f.id.lower()).strip("-")
-    spec = SceneSpec(id=spec_id, title=reply.title, caption=reply.caption, figure=figure, source=_source(run, group))
-    (fig_dir / "spec.json").write_text(spec.model_dump_json(indent=2), encoding="utf-8")
-    results = {name: save_drawn(draw(spec, name, theme), fig_dir, data_dir) for name in ("web", "device")}
+    base = {"id": spec_id, "title": reply.title, "caption": reply.caption, "source": _source(run, group)}
+    chosen = choose(reply, group["crops"], picture, base, fig_dir, data_dir, theme, forced)
+    if chosen.spec is not None:
+        (fig_dir / "spec.json").write_text(chosen.spec.model_dump_json(indent=2), encoding="utf-8")
     return f.model_copy(update={
-        "stage": "checks", "ok": all(r.ok for r in results.values()), "kind": spec.figure.kind,
-        "spec": spec.model_dump(mode="json"), "results": results, "decision": reply.decision,
-        "decision_why": reply.why,
+        "stage": "checks", "ok": bool(chosen.results) and all(r.ok for r in chosen.results.values()),
+        "kind": chosen.spec.figure.kind if chosen.spec else "", "results": chosen.results,
+        "spec": chosen.spec.model_dump(mode="json") if chosen.spec else {}, "decision": reply.decision,
+        "decision_why": reply.why, "route": chosen.route, "reviewer_route": forced, "attempts": chosen.attempts,
     })

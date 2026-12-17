@@ -1,4 +1,5 @@
-"""One figure on one target: compile → SVG → PNG (→ JPEG for the device) → checks, drawn twice to prove it repeats.
+"""One figure on one target: compile → SVG → PNG (→ JPEG for the device) → checks; drawn twice to prove it repeats when
+``verify`` (tests, examples and the showcase do; a chapter run draws once, since the code is proven to repeat).
 A figure is usually one picture; panels that do not fit a screen readably are several (pages), each checked."""
 
 from __future__ import annotations
@@ -85,9 +86,9 @@ def _once(spec: SceneSpec, name: TargetName, theme: Theme) -> Drawn:
     return Drawn(name, pages, engine, first.rows, sum(s.solver_ms for s in scenes))
 
 
-def draw(spec: SceneSpec, name: TargetName, theme: Theme) -> Drawn:
+def draw(spec: SceneSpec, name: TargetName, theme: Theme, verify: bool = True) -> Drawn:
     first = _once(spec, name, theme)
-    if first.error:
+    if first.error or not verify:
         return first
     again = _once(spec, name, theme)
     digest = lambda d: hashlib.sha256(b"".join(p.png + p.jpeg for p in d.pages)).hexdigest()  # noqa: E731

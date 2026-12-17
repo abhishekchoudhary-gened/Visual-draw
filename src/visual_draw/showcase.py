@@ -44,27 +44,28 @@ KINDS = [
         "how": "The model lists the boxes, their exact text and the arrows. ELK lays it out, and turns it sideways on "
                "the device when that keeps the text bigger.",
         "when": "Flowcharts, decision trees, cycles: boxes joined by arrows.",
-        "cost": "About 1.5 s per screen.",
+        "cost": "About 1.5–2 s per screen, on one core.",
     },
     {
         "kind": "diagram", "name": "Labelled diagram", "route": "draw",
-        "how": "A simple line drawing made of shapes, with labels pointing at its parts. Penrose places each label as "
-               "close to its point as it can without touching the drawing or another label.",
+        "how": "A simple line drawing made of shapes, with labels pointing at its parts. Labels sit in a column beside "
+               "the drawing, each at its point's height; only when that column would touch the drawing or another "
+               "label does Penrose place them.",
         "when": "Simple labelled drawings (a kite, a labelled triangle).",
-        "cost": "About 5 s per screen, for the label placement.",
+        "cost": "Under 2 s per screen, on one core; 10–30 s when Penrose is needed.",
     },
     {
         "kind": "cutout", "name": "Cutout", "route": "cutout",
         "how": "The illustration is cut out of its page (background and watermark removed), repainted in the theme's "
                "colours with its shading kept, and traced into clean flat shapes. Our own labels can point at it.",
         "when": "Illustrations of objects or people on a plain page.",
-        "cost": "About 0.1 s to trace, under 2 s per screen in all. No model.",
+        "cost": "Traced once per figure, under 3 s per screen in all, on one core. No model.",
     },
     {
         "kind": "crop", "name": "Textbook picture", "route": "crop",
         "how": "The textbook's own picture, trimmed and fitted to each screen. Nothing is redrawn.",
         "when": "Photos, landscapes and busy scenes that cannot be cut out cleanly.",
-        "cost": "Under 0.3 s per screen.",
+        "cost": "Under 0.3 s on the device, about 2 s on the web.",
     },
 ]
 

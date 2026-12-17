@@ -12,7 +12,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from visual_draw.drawing import spec_and_draw
+from visual_draw.drawing import redraw_figure, spec_and_draw
 from visual_draw.extract import ExtractError, extract
 from visual_draw.runs import Counts, FigureResult, Progress, Run, load_run, run_dir, save_run
 from visual_draw.settings import Settings
@@ -118,6 +118,11 @@ def draw_run(data_dir: Path, run_id: str, settings: Settings) -> None:
         spec_and_draw(data_dir, run_id, settings, lambda **changes: _update(data_dir, run_id, **changes))
     except Exception as exc:  # noqa: BLE001 - a background run records why it stopped
         _update(data_dir, run_id, error=f"{type(exc).__name__}: {exc}"[-2000:], finished=True, progress=None)
+
+
+def redraw(data_dir: Path, run_id: str, figure_id: str, route) -> FigureResult:
+    """A reviewer's route for one figure (None: the model's again), drawn now and saved with the run."""
+    return redraw_figure(data_dir, run_id, figure_id, route, lambda **changes: _update(data_dir, run_id, **changes))
 
 
 def start(data_dir: Path, run_id: str, settings: Settings, only_draw: bool = False) -> threading.Thread:

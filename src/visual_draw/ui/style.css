@@ -195,3 +195,14 @@ h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .sc-col img + img { margin-top: 8px; }
 .sc-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
 @media (max-width: 900px) { .sc-row { grid-template-columns: 1fr; } }
+
+/* a figure's route: the model's choice, the route used, each route tried, and the reviewer's pick */
+.route { margin: 6px 0; font-size: 13px; }
+.route-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.route-pick { margin-left: auto; }
+.route-pick select { font: inherit; padding: 2px 4px; }
+.route-status { font-size: 12px; color: var(--muted, #666); }
+.route-status.bad { color: var(--bad); }
+.attempts { margin: 4px 0 0; padding-left: 20px; font-size: 12px; }
+.attempts li.pass { color: var(--good, #2a7a2a); }
+.attempts li.fail { color: var(--bad); }

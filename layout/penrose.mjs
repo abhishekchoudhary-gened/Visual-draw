@@ -1,6 +1,6 @@
-// Penrose layout worker. Reads one job on stdin:
+// Penrose layout task. Takes one job:
 //   { "domain": "...", "substance": "...", "style": "...", "variation": "seed" }
-// and writes the optimised shapes on stdout:
+// and answers with the optimised shapes:
 //   { "ok": true, "shapes": [{ "name": "`I1`.box", "kind": "Rectangle", "x": .., "y": .., "w": .., "h": .. }], "steps": n }
 // Coordinates are converted to SVG's: origin top-left, y down. Only Rectangles move (a label's measured box): what is
 // drawn is drawn by Python afterwards, so Penrose never needs to measure text.
@@ -14,25 +14,16 @@ Object.assign(globalThis, { window: dom.window, document: dom.window.document, D
 
 const { compile, optimize, showError } = await import("@penrose/core");
 
-const read = async () => {
-  let data = "";
-  for await (const chunk of process.stdin) data += chunk;
-  return JSON.parse(data);
-};
-
 const num = (v) => (typeof v === "number" ? v : v?.contents ?? v);
 
-const main = async () => {
-  const job = await read();
+export const run = async (job) => {
   const compiled = await compile({ ...job, excludeWarnings: [] });
   if (compiled.isErr()) {
-    process.stdout.write(JSON.stringify({ ok: false, error: showError(compiled.error) }));
-    return;
+    return { ok: false, error: showError(compiled.error) };
   }
   const done = optimize(compiled.value);
   if (done.isErr()) {
-    process.stdout.write(JSON.stringify({ ok: false, error: showError(done.error) }));
-    return;
+    return { ok: false, error: showError(done.error) };
   }
   const state = done.value;
   const [cw, ch] = state.canvas.size;
@@ -42,9 +33,5 @@ const main = async () => {
     const w = num(s.width.contents), h = num(s.height.contents);
     return { name: s.name.contents, kind: s.shapeType, x: cx - w / 2 + cw / 2, y: ch / 2 - cy - h / 2, w, h };
   });
-  process.stdout.write(JSON.stringify({ ok: true, shapes }));
+  return { ok: true, shapes };
 };
-
-main().catch((err) => {
-  process.stdout.write(JSON.stringify({ ok: false, error: String(err?.stack ?? err) }));
-});

@@ -3,16 +3,33 @@ the part under it, and lay it all out as a diagram, with the objects' outlines a
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import replace
 
 import cv2
 import numpy as np
 
-from visual_draw.draw.cutout import trace
+from visual_draw.draw.cutout import Traced, trace
 from visual_draw.draw.diagram import compile_diagram
 from visual_draw.draw.scene import Frame, Scene
 from visual_draw.draw.spec import Callout, Cutout, Diagram, Part, PolygonPart
 from visual_draw.theme import Target, Theme
+
+
+_TRACED: dict[str, Traced] = {}
+TRACED_KEEP = 16
+"""Traced pictures kept in memory: a figure is traced once and shared by both screens and every draw of it."""
+
+
+def _traced(image: str, palette: dict[str, str], colours: int) -> Traced:
+    with open(image, "rb") as fh:
+        png = fh.read()
+    key = hashlib.sha256(png + repr((sorted(palette.items()), colours)).encode()).hexdigest()
+    if key not in _TRACED:
+        if len(_TRACED) >= TRACED_KEEP:
+            _TRACED.pop(next(iter(_TRACED)))
+        _TRACED[key] = trace(png, palette, colours)
+    return _TRACED[key]
 
 
 def _part_at(parts: list[tuple[list[tuple[float, float]], str, str]], x: float, y: float) -> int:
@@ -28,8 +45,7 @@ def _part_at(parts: list[tuple[list[tuple[float, float]], str, str]], x: float, 
 
 
 def compile_cutout(fig: Cutout, fr: Frame, target: Target, theme: Theme, scene: Scene) -> None:
-    with open(fig.image, "rb") as fh:
-        traced = trace(fh.read(), theme.colours, fig.colours)
+    traced = _traced(fig.image, theme.colours, fig.colours)
     if not traced.parts:
         raise ValueError("nothing to cut out of the picture")
     # Built by code from the tracer, so the limits a model is held to (40 parts) do not apply: construct directly.
@@ -45,8 +61,9 @@ def compile_cutout(fig: Cutout, fr: Frame, target: Target, theme: Theme, scene: 
     diagram = Diagram.model_construct(kind="diagram", parts=parts, callouts=tuple(callouts))
     start = len(scene.prims)
     compile_diagram(diagram, fr, target, theme, scene, outlines=traced.objects)
+    labels = scene.engine
     # The traced areas are the first prims the diagram added, in order: each takes its own repainted colour, filled
     # solid with exact edges (no crayon wobble or hatching on a traced picture).
     for i, (_, _, hex_colour) in enumerate(traced.parts):
         scene.prims[start + i] = replace(scene.prims[start + i], fill=hex_colour, fill_style="solid", rough=False)
-    scene.engine = f"cutout ({len(parts)} shapes" + (", penrose labels)" if callouts else ")")
+    scene.engine = f"cutout ({len(parts)} shapes" + (f", {labels})" if callouts else ")")

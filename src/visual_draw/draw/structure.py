@@ -96,7 +96,7 @@ def compile_structure(fig: Structure, fr: Frame, target: Target, theme: Theme, s
     best = None
     for rank, (direction, share) in enumerate(product(flows, (0.3, 0.45, 0.75))):
         graph, lines = _graph(fig, direction, area.w * share, target, theme.seed)
-        laid = call("elk.mjs", {"graph": graph})["graph"]
+        laid = call("elk", {"graph": graph})["graph"]
         scale = min(area.w / laid["width"], area.h / laid["height"], 1.0)
         key = (round(scale, 3), -rank)
         if best is None or key > best[0]:

@@ -1,20 +1,27 @@
 """Diagram layout: the parts are drawn as the spec gives them (scaled to fit), and Penrose places the callout labels.
 
-This is the free placement Penrose is for. Each label is a box Penrose may move. The rules (``ensure``): stay inside
-the frame, never touch a part (polygons, lines and curves are exact obstacles, not bounding boxes), never touch another
-label. The wish (``encourage nearPt``): sit as close as possible to the point its arrow points at. Code proposes the
-start, labels in a column beside the drawing on the side of their point, and a fixed seed makes it repeatable.
+Code proposes the labels first: a column beside the drawing on each side, each label at its point's height. When that
+already keeps every rule, it is the layout, and no solver runs (most figures: a few milliseconds instead of Penrose's
+10–30 s and several cores). Otherwise Penrose places them, starting from the proposal. Each label is a box Penrose
+may move. The rules (``ensure``): stay inside the frame, never touch a part (polygons, lines and curves are exact
+obstacles, not bounding boxes), never touch another label. The wish (``encourage nearPt``): sit as close as possible
+to the point its arrow points at. A fixed seed makes it repeatable.
 """
 
 from __future__ import annotations
 
+import math
 import time
 
 from visual_draw.draw.measure import TextBox, measure
 from visual_draw.draw.node import call
-from visual_draw.draw.scene import Box, Frame, PlacedText, Point, Prim, Scene, arrowhead
+from visual_draw.draw.scene import Box, Frame, PlacedText, Point, Prim, Scene, arrowhead, boxes_overlap, segment_hits_box
 from visual_draw.draw.spec import CirclePart, Diagram, PathPart, PolygonPart, RectPart
 from visual_draw.theme import Target, Theme
+
+
+PAD = 0.6
+"""How far (a share of the frame's gap) a label keeps from a part, the title, the caption and every other label."""
 
 
 def _catmull_rom(points: tuple[Point, ...], steps: int = 4) -> list[Point]:
@@ -54,17 +61,52 @@ def _bounds(fig: Diagram) -> tuple[float, float, float, float]:
 
 
 def _proposal(anchors: list[Point], labels: list[TextBox], left: bool, x: float, area: Box, gap: float) -> dict[int, Box]:
-    """A column of labels beside the drawing, each at its point's height, pushed apart so none overlap."""
-    idx = sorted((i for i in range(len(labels))), key=lambda i: anchors[i][1])
-    out: dict[int, Box] = {}
-    y_min = area.y
+    """A column of labels beside the drawing, each at its point's height, kept the labels' clearance from the area's
+    edges and from each other: pushed down where they crowd, then up where they run off the bottom."""
+    clear = gap * PAD * 1.1
+    idx = sorted(range(len(labels)), key=lambda i: anchors[i][1])
+    ys: dict[int, float] = {}
+    y_min = area.y + clear
     for i in idx:
-        lb = labels[i]
-        y = max(anchors[i][1] - lb.height / 2, y_min)
-        y = min(y, area.bottom - lb.height)
-        out[i] = Box(x - lb.width if left else x, y, lb.width, lb.height)
-        y_min = y + lb.height + gap * 0.3
-    return out
+        ys[i] = max(anchors[i][1] - labels[i].height / 2, y_min)
+        y_min = ys[i] + labels[i].height + clear
+    y_max = area.bottom - clear
+    for i in reversed(idx):
+        ys[i] = min(ys[i], y_max - labels[i].height)
+        y_max = ys[i] - clear
+    return {i: Box(x - labels[i].width if left else x, ys[i], labels[i].width, labels[i].height) for i in idx}
+
+
+def _inside(p: Point, poly: list[Point]) -> bool:
+    """Even-odd rule: is the point inside the polygon?"""
+    x, y = p
+    hit = False
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1], strict=True):
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+            hit = not hit
+    return hit
+
+
+def _clear(boxes: dict[int, Box], obstacles: list[tuple[str, list[Point]]], area: Box, pad: float) -> bool:
+    """Do the labels already keep every rule Penrose would hold them to: inside the area, and ``pad`` clear of every
+    obstacle and of each other?"""
+    grown = {i: Box(b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad) for i, b in boxes.items()}
+    if any(b.x < area.x or b.y < area.y or b.right > area.right or b.bottom > area.bottom for b in boxes.values()):
+        return False
+    ids = list(boxes)
+    if any(boxes_overlap(grown[a], boxes[b], 0) for k, a in enumerate(ids) for b in ids[k + 1 :]):
+        return False
+    for kind, pts in obstacles:
+        for g in grown.values():
+            if kind == "Circle":
+                (cx, cy), (r, _) = pts
+                if math.hypot(cx - min(max(cx, g.x), g.right), cy - min(max(cy, g.y), g.bottom)) < r:
+                    return False
+                continue
+            edges = zip(pts, pts[1:] + (pts[:1] if kind == "Polygon" else []), strict=False)
+            if any(segment_hits_box(p, q, g) for p, q in edges) or (kind == "Polygon" and _inside(g.centre, pts)):
+                return False
+    return True
 
 
 def compile_diagram(
@@ -129,8 +171,9 @@ def compile_diagram(
         start |= {ids[k]: box for k, box in col.items()}
 
     started = time.perf_counter()
-    placed = _penrose(start, anchors, obstacles, area, target, gap, theme.seed) if labels else {}
-    scene.solver_ms = round((time.perf_counter() - started) * 1000)
+    solved = bool(labels) and not _clear(start, obstacles, area, gap * PAD)
+    placed = _penrose(start, anchors, obstacles, area, target, gap, theme.seed) if solved else start
+    scene.solver_ms = round((time.perf_counter() - started) * 1000) if solved else 0
     head = target.text_px["small"] * 0.5
     for i, (co, lb) in enumerate(zip(fig.callouts, labels, strict=True)):
         box = placed[i]
@@ -146,7 +189,7 @@ def compile_diagram(
         scene.prims.append(Prim("path", c["ink"], None, line_w * 0.7, ((sx, sy), (ax, ay))))
         scene.prims.append(arrowhead((sx, sy), (ax, ay), head, c["ink"]))
         scene.leaders.append((len(scene.texts) - 1, (sx, sy), (ax, ay)))
-    scene.engine = "penrose (labels)"
+    scene.engine = "penrose (labels)" if solved else "labels beside"
 
 
 def _penrose(start: dict[int, Box], anchors: list[Point], obstacles, area: Box, target: Target, gap: float, seed: int):
@@ -173,10 +216,10 @@ def _penrose(start: dict[int, Box], anchors: list[Point], obstacles, area: Box, 
             f"  ensure inRange(`T{i}`.r.center[1], {pyc(area.bottom) + box.h / 2:.3f}, {pyc(area.y) - box.h / 2:.3f})\n"
             f"  encourage nearPt(`T{i}`.r, {pxc(ax):.3f}, {pyc(ay):.3f})\n}}"
         )
-    pad = gap * 0.6
+    pad = gap * PAD
     sty.append(f"forall Lab a; Ob o {{\n  ensure disjoint(a.r, o.s, {pad:.3f})\n}}")
     sty.append(f"forall Lab a; Lab b {{\n  ensure disjoint(a.r, b.r, {pad:.3f})\n}}")
     job = {"domain": "type Lab\ntype Ob\n", "substance": "\n".join(sub) + "\n", "style": "\n".join(sty) + "\n",
            "variation": str(seed)}
-    shapes = call("penrose.mjs", job)["shapes"]
+    shapes = call("penrose", job)["shapes"]
     return {int(s["name"].split("`")[1][1:]): Box(s["x"], s["y"], s["w"], s["h"]) for s in shapes if s["name"].startswith("`T")}

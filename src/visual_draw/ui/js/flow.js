@@ -32,7 +32,8 @@ export function figureFlow(f) {
     steps.push(step('Spec', f.decision_why ? 'failed' : 'waiting', f.decision_why ?? 'not written yet'));
     return el('ol', { class: 'mini-flow' }, ...steps);
   }
-  steps.push(step(f.decision === 'crop' ? 'Spec: keep picture' : `Spec: ${f.kind}`, 'done', f.decision_why ?? ''));
+  steps.push(step(`Model: ${f.decision ?? 'by hand'}`, 'done', f.decision_why ?? ''));
+  if (f.route && f.route !== f.decision) steps.push(step(`${f.reviewer_route ? 'Reviewer' : 'Fell back'}: ${f.route}`, 'done', (f.attempts ?? []).map((a) => `${a.route}: ${a.why}`).join('\n')));
   for (const screen of ['web', 'device']) {
     const r = f.results[screen];
     if (!r) { steps.push(step(screen, 'waiting')); continue; }

@@ -53,8 +53,8 @@ with no browser: the same spec always gives the same pixels.
 |---|---|
 | Spec | Scene spec v1 (`src/visual_draw/draw/spec.py`; JSON Schema in `schema/`, refreshed by `uv run vd schema`) |
 | Measure text | HarfBuzz (`uharfbuzz`) with the theme's font file |
-| Layout | By kind: `sequence` code grid; `structure` ELK (`layout/elk.mjs`); `diagram` parts as given, Penrose places the callouts (`layout/penrose.mjs`); `panels` one band each, or one page each when they do not fit; `crop` the textbook picture, fitted |
-| Crayon look | rough.js (`layout/paint.mjs`), seeded |
+| Layout | By kind: `sequence` code grid; `structure` ELK; `diagram` parts as given, labels in columns beside the drawing, Penrose only when they do not fit; `panels` one band each, or one page each when they do not fit; `crop` the textbook picture, fitted |
+| Crayon look | rough.js, seeded. ELK, Penrose and rough.js run in one long-lived Node worker (`layout/worker.mjs`), single-threaded |
 | Render | resvg (`resvg-py`), theme fonts only, system fonts off |
 | Device export | Pillow: baseline JPEG, 4:2:0, whole 16 px blocks |
 
@@ -75,7 +75,9 @@ with no browser: the same spec always gives the same pixels.
 | 3 | PDF upload, figure extraction (the backend's own code), selection | done: upload, live progress, roles; see [findings](docs/stage-3-findings.md) |
 | 4 | The model writes the spec | done: draw or keep the textbook picture; see [findings](docs/stage-4-findings.md); multi-panel figures: [findings](docs/stage-4b-panels-findings.md) |
 | 5 | UI: run progress and side-by-side pictures | done: summary, filters, per-figure flow, failure reasons, full-size viewer; see [notes](docs/stage-5-findings.md) |
-| 6 | Comparison with production and a report | |
+| 6 | Comparison with production and a report | part 1: export script and offline comparison; the export needs production access we do not have |
+| Routes | The model chooses draw, cutout or crop; code falls back draw → cutout → crop; a reviewer can choose instead | done: prompt `scene_spec_v4`, `routes.py`, route picker in the Visuals tab; see [notes](docs/routes-and-speed.md) |
+| Speed | One Node worker, one core, no solver unless needed | done: see [notes](docs/routes-and-speed.md) |
 
 ## Rules
 

@@ -33,7 +33,7 @@ def _shapes(scene: Scene, target: Target, theme: Theme) -> list[str]:
     roughened = [p for p in scene.prims if p.kind not in ("dot", "image")]
     c = target.crayon
     style = {"roughness": c.roughness, "fillStyle": c.fill_style, "hachureGap": c.hachure_gap, "seed": theme.seed}
-    paths = iter(call("paint.mjs", {"style": style, "prims": [_job(p) for p in roughened]})["paths"]) if roughened else iter(())
+    paths = iter(call("paint", {"style": style, "prims": [_job(p) for p in roughened]})["paths"]) if roughened else iter(())
     out = []
     for p in scene.prims:
         if p.kind == "dot":

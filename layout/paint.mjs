@@ -1,22 +1,15 @@
-// Paint worker: the crayon look. Reads one job on stdin:
+// Paint task: the crayon look. Takes one job:
 //   { "style": { "roughness": 1, "fillStyle": "hachure", "hachureGap": 8, "seed": 7 },
 //     "prims": [{ "kind": "polygon" | "path" | "curve" | "circle" | "rect", "points"?, "centre"?, "r"?, "x"?, "y"?,
 //                 "w"?, "h"?, "stroke": "#hex" | null, "fill": "#hex" | null, "width": 2, "rough": true }] }
-// and writes, for each prim in order, the SVG paths rough.js made for it:
+// and answers, for each prim in order, the SVG paths rough.js made for it:
 //   { "ok": true, "paths": [[{ "d": "...", "stroke": "#hex", "strokeWidth": 2, "fill": "#hex" | "none" }], ...] }
 // rough.js's generator needs no DOM. Every prim gets its own seed (style.seed + its index): the same job always
 // gives the same paths.
 
 import rough from "roughjs";
 
-const read = async () => {
-  let data = "";
-  for await (const chunk of process.stdin) data += chunk;
-  return JSON.parse(data);
-};
-
-const main = async () => {
-  const { style, prims } = await read();
+export const run = async ({ style, prims }) => {
   const gen = rough.generator();
   const paths = prims.map((p, i) => {
     const opts = {
@@ -43,7 +36,5 @@ const main = async () => {
     }
     return gen.toPaths(drawable);
   });
-  process.stdout.write(JSON.stringify({ ok: true, paths }));
+  return { ok: true, paths };
 };
-
-main().catch((err) => process.stdout.write(JSON.stringify({ ok: false, error: String(err?.stack ?? err) })));

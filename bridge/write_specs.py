@@ -8,6 +8,10 @@ through the backend's own model client (``gened_llm.structured``: schema-checked
 The figure travels as a JSON string (Gemini's structured output refuses the spec's nested unions); it is parsed
 against the full schema, and a reply that does not fit goes back to the model with the errors. Replies are cached in
 the backend's ``Store`` by figure, prompt and model: running the same figures again costs nothing.
+
+Every request starts the same way: the prompt, then the schema (several thousand tokens), then the figure's own text
+and images. Gemini's implicit cache serves a repeated opening at a fraction of the price, so after the first figure
+of a run most of each request's input is cached; ``usage.cached_tokens`` in ``specs.json`` shows how much.
 """
 
 from __future__ import annotations
@@ -65,7 +69,7 @@ def main() -> None:
             try:
                 result = structured(
                     client, usage, prompt_name=prompt_name, instructions=prompt_text,
-                    parts=[*(Image(b) for b in images), json.dumps(context, ensure_ascii=False), schema],
+                    parts=[schema, json.dumps(context, ensure_ascii=False), *(Image(b) for b in images)],
                     output=SpecReplyParsed, schema_model=SpecReplyWire,
                     data_class=DataClass.CONTENT, destination=Destination.GLOBAL_MODEL_ENDPOINT,
                 )
@@ -77,11 +81,19 @@ def main() -> None:
 
     results = []
     print(f"PROGRESS spec 0 {len(figures)}", file=sys.stderr, flush=True)
+
+    def finished(answer: dict) -> None:
+        nonlocal done
+        results.append(answer)
+        done += 1
+        print(f"PROGRESS spec {done} {len(figures)}", file=sys.stderr, flush=True)
+
+    # The first figure goes alone, so its request has put the shared opening in Gemini's cache before the rest arrive.
+    for answer in map(one, figures[:1]):
+        finished(answer)
     with ThreadPoolExecutor(PARALLEL) as pool:
-        for answer in pool.map(one, figures):
-            results.append(answer)
-            done += 1
-            print(f"PROGRESS spec {done} {len(figures)}", file=sys.stderr, flush=True)
+        for answer in pool.map(one, figures[1:]):
+            finished(answer)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "specs.json").write_text(json.dumps({
         "model": client.model_id, "prompt": prompt_name, "usage": usage.as_record(), "figures": results,

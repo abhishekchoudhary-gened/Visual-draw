@@ -8,10 +8,12 @@ from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from visual_draw.chapter import ChapterUpload, create_run, start
-from visual_draw.runs import Run, list_runs, load_run, run_dir
+from visual_draw.chapter import ChapterUpload, create_run, redraw, start
+from visual_draw.drawing import NeedsModel
+from visual_draw.routes import Route
+from visual_draw.runs import FigureResult, Run, list_runs, load_run, run_dir
 from visual_draw.settings import Settings, load_settings
 from visual_draw.showcase import load_showcase
 from visual_draw.stages import STAGES, Stage
@@ -27,6 +29,11 @@ def data_dir() -> Path:
 
 
 MAX_PDF_BYTES = 60 * 2**20
+
+
+class RouteChoice(BaseModel):
+    route: Route | None
+    """The route a reviewer chose for a figure; null hands it back to the model's choice."""
 
 
 def create_app(data: Path | None = None, settings: Settings | None = None, start_runs: bool = True) -> FastAPI:
@@ -99,6 +106,21 @@ def create_app(data: Path | None = None, settings: Settings | None = None, start
         if start_runs:
             start(root, run_id, settings or load_settings(), only_draw=True)
         return run
+
+    @app.post("/api/runs/{run_id}/figures/{figure_id:path}/route")
+    def post_route(run_id: str, figure_id: str, choice: RouteChoice) -> FigureResult:
+        """A reviewer chooses a figure's route (draw, cutout or crop); it is drawn again at once, from the model's saved
+        answer, and kept for every later draw of the run. Never calls the model: a route that needs it is refused."""
+        try:
+            load_run(root, run_id)
+        except (OSError, ValidationError) as exc:
+            raise HTTPException(404, "no such run") from exc
+        try:
+            return redraw(root, run_id, figure_id, choice.route)
+        except KeyError as exc:
+            raise HTTPException(404, "no such figure in this run") from exc
+        except NeedsModel as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @app.middleware("http")
     async def revalidate(request, call_next):

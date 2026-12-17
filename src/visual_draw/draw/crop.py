@@ -43,7 +43,7 @@ def compile_crop(fig: Crop, fr: Frame, target: Target, theme: Theme, scene: Scen
     w, h = round(picture.width * scale), round(picture.height * scale)
     fitted = picture.resize((w, h), Image.Resampling.LANCZOS)
     out = io.BytesIO()
-    fitted.save(out, "PNG", optimize=True)
+    fitted.save(out, "PNG", compress_level=1)  # only resvg reads it: fast to write beats small
     box = Box(area.x + (area.w - w) / 2, area.y + (area.h - h) / 2, w, h)
     scene.prims.append(Prim("image", None, None, 0, rect=box, href=base64.b64encode(out.getvalue()).decode()))
     scene.blocks.append(("picture", box))

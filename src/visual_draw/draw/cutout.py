@@ -1,6 +1,6 @@
 """Cutout: a textbook illustration cut out of its page, repainted in the theme's colours and traced into shapes, so it
 is drawn like every other figure (crayon look, any screen, our own callout labels). Classic image processing only, no
-model: a few milliseconds to a few hundred on one CPU core, and the same picture always gives the same shapes.
+model: a few milliseconds to a few hundred on one CPU core (OpenCV is held to one thread), and the same picture always gives the same shapes.
 
 1. **Background**: the page's colour (the median of the picture's border) and every pixel near it that touches the
    border is background. What is left are the objects.
@@ -36,6 +36,9 @@ RECTANGLE_FILL = 0.85
 FRAMED_LIMIT = 0.4
 """A picture that is this much framed pictures stays a textbook crop."""
 SEED = 7
+
+cv2.setNumThreads(1)
+"""OpenCV would use every core for a few hundred milliseconds; one is enough, and leaves the rest to everything else."""
 
 
 @dataclass(frozen=True)

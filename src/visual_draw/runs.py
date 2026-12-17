@@ -44,6 +44,15 @@ class TargetResult(BaseModel):
     solver_ms: float = 0
 
 
+class Attempt(BaseModel):
+    """One route tried for a figure (``routes.py``)."""
+
+    route: str
+    ok: bool
+    why: str
+    """Why it passed, or what failed (a check per screen, or why it could not be tried)."""
+
+
 class FigureResult(BaseModel):
     id: str
     title: str
@@ -62,7 +71,14 @@ class FigureResult(BaseModel):
     """The group's textbook crops (paths under the data directory); ``textbook`` is the first."""
     alt_text: list[str] = Field(default_factory=list)
     decision: str | None = None
-    """The model's choice for a selected figure: ``draw`` (from a scene spec) or ``crop`` (the textbook's picture)."""
+    """The model's choice for a selected figure: ``draw`` (from a scene spec), ``cutout`` or ``crop`` (the textbook's
+    picture)."""
+    route: str | None = None
+    """The route the figure took: the model's choice, a fallback below it, or the reviewer's."""
+    reviewer_route: str | None = None
+    """The route a reviewer chose for it, which replaces the model's choice and its fallbacks."""
+    attempts: list[Attempt] = Field(default_factory=list)
+    """Every route tried, in order, and how each fared."""
     decision_why: str | None = None
     """The model's one-sentence reason, or why there is no answer."""
     spec: dict = Field(default_factory=dict)
