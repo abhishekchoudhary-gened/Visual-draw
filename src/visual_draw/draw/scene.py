@@ -9,6 +9,7 @@ and one set of checks read it.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -99,13 +100,16 @@ class Frame:
 
 
 def wrap(text: str, size: float, max_w: float, weight: Literal["regular", "bold"] = "regular") -> list[TextBox]:
+    """Words filled into lines no wider than ``max_w``. A line breaks at a space, or after a slash inside a word
+    ("sweet/sour/salty" as printed, with no space added), so a list of choices can wrap."""
     lines: list[str] = []
     for word in text.split():
-        trial = f"{lines[-1]} {word}" if lines else word
-        if lines and measure(trial, size, weight).width <= max_w:
-            lines[-1] = trial
-        else:
-            lines.append(word)
+        for n, piece in enumerate(re.split(r"(?<=/)(?=.)", word)):
+            trial = (lines[-1] + ("" if n else " ") + piece) if lines else piece
+            if lines and measure(trial, size, weight).width <= max_w:
+                lines[-1] = trial
+            else:
+                lines.append(piece)
     return [measure(line, size, weight) for line in lines]
 
 

@@ -17,10 +17,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from visual_draw.boxes import move_point, reference_box, tight_box
+from visual_draw.boxes import move_point, move_region, reference_box, tight_box
 from visual_draw.draw.cutout import feasible
 from visual_draw.draw.pipeline import draw
-from visual_draw.draw.spec import Crop, Cutout, CutoutCallout, SceneSpec, Source, SpecReply
+from visual_draw.draw.spec import NEEDS_PICTURE, Cards, Crop, Cutout, CutoutCallout, MindMap, Panels, SceneSpec, Source, SpecReply
 from visual_draw.results import save_drawn
 from visual_draw.runs import Attempt, TargetResult
 from visual_draw.theme import Theme
@@ -42,6 +42,27 @@ class Chosen:
 def ladder(decision: Route, forced: Route | None = None) -> tuple[Route, ...]:
     """The routes to try, in order: the reviewer's alone, else the model's and every one below it."""
     return (forced,) if forced else ROUTES[ROUTES.index(decision):]
+
+
+def with_picture(figure, crops: list[dict], picture: Path):
+    """A drawn figure that cuts parts out of the picture, given its path and its regions moved from the picture the
+    model saw (the padded reference crop) to the one cut from (the tight crop); None when it has more than one crop,
+    whose regions cannot be placed in one picture. Any other figure as it is."""
+    if isinstance(figure, Panels):
+        panels = [p.model_copy(update={"figure": with_picture(p.figure, crops, picture)}) for p in figure.panels]
+        return None if any(p.figure is None for p in panels) else figure.model_copy(update={"panels": tuple(panels)})
+    if not isinstance(figure, NEEDS_PICTURE):
+        return figure
+    if len(crops) != 1:
+        return None
+    box = tuple(crops[0]["box"])
+    move = lambda region: move_region(region, reference_box(box), tight_box(box))  # noqa: E731
+    if isinstance(figure, MindMap):
+        return figure.model_copy(update={"image": str(picture),
+                                         "picture": move(figure.picture) if figure.picture else None})
+    assert isinstance(figure, Cards)
+    cards = tuple(card.model_copy(update={"picture": move(card.picture)}) for card in figure.cards)
+    return figure.model_copy(update={"image": str(picture), "cards": cards})
 
 
 def callouts_for(reply: SpecReply, crops: list[dict]) -> tuple[list[CutoutCallout], int]:
@@ -76,7 +97,11 @@ def choose(
             if reply.figure is None:
                 attempts.append(Attempt(route=route, ok=False, why="the model wrote no figure to draw", seconds=took()))
                 continue
-            figure = reply.figure
+            figure = with_picture(reply.figure, crops, picture)
+            if figure is None:
+                attempts.append(Attempt(route=route, ok=False, seconds=took(),
+                                        why="its parts are in more than one picture: it cannot be cut from one"))
+                continue
         elif route == "cutout":
             check = feasible(picture.read_bytes())
             if not check.ok and not forced:

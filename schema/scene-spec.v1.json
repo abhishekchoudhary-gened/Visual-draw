@@ -37,6 +37,88 @@
       "title": "Callout",
       "type": "object"
     },
+    "Card": {
+      "additionalProperties": false,
+      "properties": {
+        "picture": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Picture",
+          "type": "array"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        }
+      },
+      "required": [
+        "picture"
+      ],
+      "title": "Card",
+      "type": "object"
+    },
+    "Cards": {
+      "additionalProperties": false,
+      "description": "Picture cards in reading order (a row of animals, objects to sort, pictures to choose from), each cut out of the\nfigure and drawn with its printed label under it. Code arranges them in a grid that suits each screen.",
+      "properties": {
+        "kind": {
+          "const": "cards",
+          "default": "cards",
+          "title": "Kind",
+          "type": "string"
+        },
+        "cards": {
+          "items": {
+            "$ref": "#/$defs/Card"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Cards",
+          "type": "array"
+        },
+        "image": {
+          "default": "",
+          "title": "Image",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cards"
+      ],
+      "title": "Cards",
+      "type": "object"
+    },
     "CirclePart": {
       "additionalProperties": false,
       "properties": {
@@ -491,6 +573,106 @@
       "title": "KochSnowflake",
       "type": "object"
     },
+    "MindMap": {
+      "additionalProperties": false,
+      "description": "A centre joined by lines to boxes of words around it (a web or spider diagram). The centre is printed words, or a\npicture: then ``picture`` is where it is in the figure, and code cuts it out.",
+      "properties": {
+        "kind": {
+          "const": "mind_map",
+          "default": "mind_map",
+          "title": "Kind",
+          "type": "string"
+        },
+        "centre": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Centre"
+        },
+        "picture": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Picture"
+        },
+        "branches": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "minItems": 2,
+          "title": "Branches",
+          "type": "array"
+        },
+        "colour": {
+          "default": "a",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad",
+            "skin",
+            "paper"
+          ],
+          "title": "Colour",
+          "type": "string"
+        },
+        "image": {
+          "default": "",
+          "title": "Image",
+          "type": "string"
+        }
+      },
+      "required": [
+        "branches"
+      ],
+      "title": "MindMap",
+      "type": "object"
+    },
     "Node": {
       "additionalProperties": false,
       "properties": {
@@ -618,9 +800,11 @@
         "figure": {
           "discriminator": {
             "mapping": {
+              "cards": "#/$defs/Cards",
               "diagram": "#/$defs/Diagram",
               "sequence": "#/$defs/Sequence",
-              "structure": "#/$defs/Structure"
+              "structure": "#/$defs/Structure",
+              "text_box": "#/$defs/TextBlock"
             },
             "propertyName": "kind"
           },
@@ -633,6 +817,12 @@
             },
             {
               "$ref": "#/$defs/Diagram"
+            },
+            {
+              "$ref": "#/$defs/TextBlock"
+            },
+            {
+              "$ref": "#/$defs/Cards"
             }
           ],
           "title": "Figure"
@@ -1137,6 +1327,65 @@
       "title": "Structure",
       "type": "object"
     },
+    "TextBlock": {
+      "additionalProperties": false,
+      "description": "Printed sentences in a box or a shaded note, set again in the theme's font at a size each screen can read. Every\nword is the textbook's own; a blank to fill stays a blank (``____``).",
+      "properties": {
+        "kind": {
+          "const": "text_box",
+          "default": "text_box",
+          "title": "Kind",
+          "type": "string"
+        },
+        "heading": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Heading"
+        },
+        "paragraphs": {
+          "items": {
+            "maxLength": 400,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Paragraphs",
+          "type": "array"
+        },
+        "colour": {
+          "default": "b",
+          "enum": [
+            "ink",
+            "dim",
+            "a",
+            "b",
+            "c",
+            "d",
+            "highlight",
+            "good",
+            "bad",
+            "skin",
+            "paper"
+          ],
+          "title": "Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "paragraphs"
+      ],
+      "title": "TextBlock",
+      "type": "object"
+    },
     "TriangularDots": {
       "additionalProperties": false,
       "description": "Dots stacked in a triangle: 1 on top, ``rows`` at the bottom.",
@@ -1213,12 +1462,15 @@
     "figure": {
       "discriminator": {
         "mapping": {
+          "cards": "#/$defs/Cards",
           "crop": "#/$defs/Crop",
           "cutout": "#/$defs/Cutout",
           "diagram": "#/$defs/Diagram",
+          "mind_map": "#/$defs/MindMap",
           "panels": "#/$defs/Panels",
           "sequence": "#/$defs/Sequence",
-          "structure": "#/$defs/Structure"
+          "structure": "#/$defs/Structure",
+          "text_box": "#/$defs/TextBlock"
         },
         "propertyName": "kind"
       },
@@ -1234,6 +1486,15 @@
         },
         {
           "$ref": "#/$defs/Panels"
+        },
+        {
+          "$ref": "#/$defs/TextBlock"
+        },
+        {
+          "$ref": "#/$defs/MindMap"
+        },
+        {
+          "$ref": "#/$defs/Cards"
         },
         {
           "$ref": "#/$defs/Cutout"

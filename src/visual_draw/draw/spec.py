@@ -7,6 +7,9 @@ A figure is one of these kinds, each laid out by its own engine:
 - ``diagram``: a drawing made of parts, with labels pointing at them (the parts are drawn as given, Penrose places the
   labels).
 - ``panels``: several of the above printed together, one band each.
+- ``text_box``: printed sentences in a box (a note, an information box), set again in the theme's font.
+- ``mind_map``: a centre (printed words, or the figure's own picture cut out) with boxes of words around it.
+- ``cards``: picture cards in reading order, each picture cut out of the figure, with its printed label under it.
 - ``cutout``: a textbook illustration cut out, repainted in the theme's colours and traced, with our own callouts.
 - ``crop``: the textbook's own picture, fitted to the screen (never chosen by a model's spec, set by code).
 
@@ -256,7 +259,63 @@ class Crop(_Spec):
     """The picture has printed words or numbers in it, which must stay readable once it is shrunk."""
 
 
-SubFigure = Annotated[Sequence | Structure | Diagram, Field(discriminator="kind")]
+# ---------- words and pictures: text boxes, mind maps and picture cards ----------
+
+Fraction = Annotated[float, Field(ge=0, le=1)]
+Region = tuple[Fraction, Fraction, Fraction, Fraction]
+"""left, top, right, bottom of a part of the figure's picture, each 0–1 of the picture the model was shown."""
+
+
+class TextBlock(_Spec):
+    """Printed sentences in a box or a shaded note, set again in the theme's font at a size each screen can read. Every
+    word is the textbook's own; a blank to fill stays a blank (``____``)."""
+
+    kind: Literal["text_box"] = "text_box"
+    heading: str | None = Field(default=None, max_length=60)
+    """A heading printed in the box, if any."""
+    paragraphs: tuple[Annotated[str, Field(min_length=1, max_length=400)], ...] = Field(min_length=1, max_length=8)
+    colour: ColourRole = "b"
+    """The box's tint."""
+
+
+class MindMap(_Spec):
+    """A centre joined by lines to boxes of words around it (a web or spider diagram). The centre is printed words, or a
+    picture: then ``picture`` is where it is in the figure, and code cuts it out."""
+
+    kind: Literal["mind_map"] = "mind_map"
+    centre: str | None = Field(default=None, max_length=60)
+    picture: Region | None = None
+    branches: tuple[Annotated[str, Field(min_length=1, max_length=120)], ...] = Field(min_length=2, max_length=10)
+    """Each box's words, clockwise from the top."""
+    colour: ColourRole = "a"
+    image: str = ""
+    """The figure's picture (set by code, never by a model)."""
+
+    @model_validator(mode="after")
+    def _a_centre(self) -> MindMap:
+        if (self.centre is None) == (self.picture is None):
+            raise ValueError("a mind map's centre is either printed words (centre) or a picture (picture)")
+        return self
+
+
+class Card(_Spec):
+    picture: Region
+    """Where the card's picture is in the figure: the picture only, not its printed label."""
+    label: str | None = Field(default=None, max_length=40)
+    """The word printed on or under the card, if any."""
+
+
+class Cards(_Spec):
+    """Picture cards in reading order (a row of animals, objects to sort, pictures to choose from), each cut out of the
+    figure and drawn with its printed label under it. Code arranges them in a grid that suits each screen."""
+
+    kind: Literal["cards"] = "cards"
+    cards: tuple[Card, ...] = Field(min_length=1, max_length=16)
+    image: str = ""
+    """The figure's picture (set by code, never by a model)."""
+
+
+SubFigure = Annotated[Sequence | Structure | Diagram | TextBlock | Cards, Field(discriminator="kind")]
 
 
 class Panel(_Spec):
@@ -273,8 +332,14 @@ class Panels(_Spec):
     panels: tuple[Panel, ...] = Field(min_length=2, max_length=8)
 
 
-Figure = Annotated[Sequence | Structure | Diagram | Panels | Cutout | Crop, Field(discriminator="kind")]
-DrawnFigure = Annotated[Sequence | Structure | Diagram | Panels, Field(discriminator="kind")]
+Figure = Annotated[
+    Sequence | Structure | Diagram | Panels | TextBlock | MindMap | Cards | Cutout | Crop, Field(discriminator="kind")
+]
+DrawnFigure = Annotated[
+    Sequence | Structure | Diagram | Panels | TextBlock | MindMap | Cards, Field(discriminator="kind")
+]
+NEEDS_PICTURE = (MindMap, Cards)
+"""Drawn kinds that cut parts out of the figure's picture: code gives them its path."""
 
 
 # ---------- the spec ----------

@@ -25,22 +25,23 @@ for a picture that turns out not to cut cleanly costs nothing; choosing `crop` f
 
 `cutout` is for drawn (not photographed) illustrations of objects, people, animals or plants with the plain page
 showing around them: a kite, a plant with its parts, a tool, a child, a fruit, a group of children, a story's
-characters with a little ground or shadow under them, a row of picture cards. It suits most a figure whose parts the
+characters with a little ground or shadow under them. It suits most a figure whose parts the
 textbook labels with lines or arrows. The picture keeps its shapes and colours but loses fine detail and every printed
 word, so the labels come back as callouts (below). A drawn picture inside a printed box or card is a `cutout` too when
-the page shows inside the box around it. An exercise whose pictures the learner chooses from (circle, tick or match the
-picture) is a `cutout` as well: the pictures stay as printed and nothing is chosen for the learner.
+the page shows inside the box around it. Several separate pictures printed as a set (a row of
+animals, pictures to circle, tick or match) are `cards`, below, so each keeps its own word.
 
 `crop` only for:
 - photographs;
 - full scenes and landscapes that fill their frame edge to edge, with no plain page inside it;
 - maps, charts, artwork, and anything whose meaning is in its fine detail or texture;
 - a picture whose meaning is in words or numbers printed inside it (a sign, a speech bubble, a poster), other than
-  labels pointing at its parts;
+  labels pointing at its parts (printed words in a box of their own are a `text_box`, below);
 - a figure that asks the learner to draw, colour or write on the picture itself;
 - a figure you cannot see clearly in the crop.
 
-`draw` is for figures made of shapes, dots, lines, boxes and arrows:
+`draw` is for figures made of shapes, dots, lines, boxes, arrows and printed words, and for pictures arranged as cards
+or around a mind map:
 - **sequence**: items in reading order, each one shape from the library with a label under it. The library holds only
   these: regular polygons, complete graphs, triangular dot patterns, centred hexagonal dot patterns, an odd-number
   square, point/segment/square/cube/4-D cube, squares made of small squares, triangles made of small triangles, and
@@ -52,13 +53,30 @@ picture) is a `cutout` as well: the pictures stay as printed and nothing is chos
   parts (callouts). Use it only when a few such parts really make up the drawing, like a kite or a labelled triangle.
   Coordinates are in the diagram's own units: x grows right, y grows down, and only the proportions matter. Each
   callout names the part it points at and a point on or inside that part.
-- **panels**: several of the above printed together, such as a table whose rows are different sequences. One panel per
-  row or part, in printed order, each with its printed label. Use it only when every panel can be described exactly;
-  if one of them cannot, the whole figure is a `crop`.
+- **text_box**: printed sentences in a box, a shaded strip or a note: an information box, example sentences, a word
+  list. `paragraphs` in printed order, each copied exactly (a blank to fill stays `____`); `heading` only when the box
+  prints one. Only words the figure prints, never the page's running text around it.
+- **mind_map**: a centre joined by lines to boxes of words around it (a web or spider diagram). `centre` is its
+  printed words, or, when the centre is a picture, `picture` is where that picture is (see Regions) and `centre` is
+  null. `branches` are the boxes' words, clockwise from the top, each copied exactly.
+- **cards**: pictures printed as a set: a row of animals, objects to sort, pictures to choose from or match. One card
+  per picture in reading order: `picture` is where its picture is (see Regions, the picture only, not its printed
+  word) and `label` its printed word, or null. Never mark, circle or order the cards for the learner.
+- **panels**: several of the above printed together, such as a table whose rows are different sequences, or pictures
+  beside an information box (`cards` and a `text_box`). One panel per row or part, in printed order, each with its
+  printed label. Use it only when every panel can be described exactly; if one of them cannot, choose `cutout` or
+  `crop` for the whole figure.
 
 When in doubt between `draw` and `cutout`, `cutout`: a wrong or simplified redraw teaches the wrong thing, and a cut-out
 keeps the textbook's own shapes. When in doubt between `cutout` and `crop`, `cutout`: code keeps the picture when it
 cannot be cut cleanly.
+
+## Regions, for a mind map's picture and for cards
+
+A region is `[left, top, right, bottom]`, each a fraction of the first image you were shown: 0 at its left or top edge,
+1 at its right or bottom. Draw it close around the picture alone, leaving out printed words, frames and the lines of a
+mind map. A figure with more than one image has no regions: choose `cutout` or `crop` for it. Never fill `image`:
+code sets it.
 
 ## Callouts, for a cutout
 
@@ -99,6 +117,7 @@ figure points out, and `ink` for plain lines.
 - `title`, `caption`: as above.
 - `has_text`: true when the picture itself has printed words or numbers in it (for a crop, these must stay readable on
   the small screen).
-- `figure`: for `draw`, the figure as a JSON string of exactly one kind from `$defs` (`Sequence`, `Structure` or
-  `Diagram` or `Panels`), with no fields the schema does not list; for `cutout` and `crop`, null.
+- `figure`: for `draw`, the figure as a JSON string of exactly one kind from `$defs` (`Sequence`, `Structure`,
+  `Diagram`, `TextBlock`, `MindMap`, `Cards` or `Panels`), with no fields the schema does not list; for `cutout` and
+  `crop`, null.
 - `callouts`: for `cutout`, as above (an empty list when the textbook labels nothing); for `draw` and `crop`, null.

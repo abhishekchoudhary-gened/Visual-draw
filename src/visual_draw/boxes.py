@@ -34,3 +34,17 @@ def move_point(at: tuple[float, float], source: Box, target: Box) -> tuple[float
     px, py = sx0 + at[0] * (sx1 - sx0), sy0 + at[1] * (sy1 - sy0)
     x, y = (px - tx0) / ((tx1 - tx0) or 1), (py - ty0) / ((ty1 - ty0) or 1)
     return (x, y) if 0 <= x <= 1 and 0 <= y <= 1 else None
+
+
+def move_region(region: tuple[float, float, float, float], source: Box, target: Box) -> tuple[float, float, float, float]:
+    """A region (left, top, right, bottom as fractions of ``source``) as fractions of ``target``, clamped to it."""
+    sy0, sx0, sy1, sx1 = source
+    ty0, tx0, ty1, tx1 = target
+
+    def x(f: float) -> float:
+        return min(max((sx0 + f * (sx1 - sx0) - tx0) / ((tx1 - tx0) or 1), 0.0), 1.0)
+
+    def y(f: float) -> float:
+        return min(max((sy0 + f * (sy1 - sy0) - ty0) / ((ty1 - ty0) or 1), 0.0), 1.0)
+
+    return x(region[0]), y(region[1]), x(region[2]), y(region[3])
