@@ -22,15 +22,19 @@ TRACED_KEEP = 16
 """Traced pictures kept in memory: a figure is traced once and shared by both screens and every draw of it."""
 
 
-def _traced(image: str, palette: dict[str, str], colours: int, drop_arrows: bool) -> Traced:
+def _traced(image: str, palette: dict[str, str], colours: int, drop_arrows: bool, flatten: float = 0.0) -> Traced:
     with open(image, "rb") as fh:
         png = fh.read()
-    key = hashlib.sha256(png + repr((sorted(palette.items()), colours, drop_arrows)).encode()).hexdigest()
+    key = hashlib.sha256(png + repr((sorted(palette.items()), colours, drop_arrows, flatten)).encode()).hexdigest()
     if key not in _TRACED:
         if len(_TRACED) >= TRACED_KEEP:
             _TRACED.pop(next(iter(_TRACED)))
-        _TRACED[key] = trace(png, palette, colours, drop_arrows)
+        _TRACED[key] = trace(png, palette, colours, drop_arrows, flatten)
     return _TRACED[key]
+
+
+def _area(poly: list[tuple[float, float]]) -> float:
+    return abs(cv2.contourArea(np.array(poly, np.float32)))
 
 
 def _part_at(parts: list[tuple[list[tuple[float, float]], str, str]], x: float, y: float) -> int:
@@ -76,7 +80,8 @@ def _anchor(parts, x: float, y: float, snap: float) -> tuple[int, tuple[float, f
 
 def compile_cutout(fig: Cutout, fr: Frame, target: Target, theme: Theme, scene: Scene) -> None:
     # a picture the textbook labels has its own label arrows, which our callouts replace
-    traced = _traced(fig.image, theme.colours, fig.colours, drop_arrows=bool(fig.callouts))
+    look = theme.cutout
+    traced = _traced(fig.image, theme.colours, fig.colours, drop_arrows=bool(fig.callouts), flatten=look.flatten)
     if not traced.parts:
         raise ValueError("nothing to cut out of the picture")
     # Built by code from the tracer, so the limits a model is held to (40 parts) do not apply: construct directly.
@@ -94,7 +99,17 @@ def compile_cutout(fig: Cutout, fr: Frame, target: Target, theme: Theme, scene: 
             misses.append(co.text)
             found = (_part_at(traced.parts, x, y), (x, y))
         callouts.append(Callout(text=co.text, part=f"p{found[0]}", at=found[1]))
-    diagram = Diagram.model_construct(kind="diagram", parts=parts, callouts=tuple(callouts))
+    # Ink over the fills, as every drawn figure is outlined: the edges of the bigger colour areas (thin), then each
+    # object's silhouette (the outline stroke).
+    picture = traced.width * traced.height
+    edges = [poly for poly, _, _ in traced.parts if _area(poly) >= look.part_lines * picture] if look.part_lines else []
+    outlines = traced.silhouettes if look.outline else []
+    ink = tuple(
+        Part.model_construct(id=f"{prefix}{i}", shape=PolygonPart.model_construct(kind="polygon", points=tuple(poly)),
+                             stroke="ink", fill=None, weight="thin" if prefix == "e" else "normal")
+        for prefix, polys in (("e", edges), ("s", outlines)) for i, poly in enumerate(polys)
+    )
+    diagram = Diagram.model_construct(kind="diagram", parts=parts + ink, callouts=tuple(callouts))
     start = len(scene.prims)
     compile_diagram(diagram, fr, target, theme, scene, outlines=traced.objects)
     labels = scene.engine
@@ -102,12 +117,17 @@ def compile_cutout(fig: Cutout, fr: Frame, target: Target, theme: Theme, scene: 
     # solid with exact edges (no crayon wobble or hatching on a traced picture).
     for i, (_, _, hex_colour) in enumerate(traced.parts):
         scene.prims[start + i] = replace(scene.prims[start + i], fill=hex_colour, fill_style="solid", rough=False)
+    # The silhouettes take the line stroke, not the heavier outline one: a cut-out's thin parts (a kite's tail) would
+    # drown in a thicker line.
     scene.engine = f"cutout ({len(parts)} shapes" + (f", {labels})" if callouts else ")")
     scene.callout_misses = misses if callouts else None
     roles = Counter(role for _, role, _ in traced.parts)
     scene.look = {
-        "colour": "repainted",  # each area takes its nearest theme hue at its own lightness: the shading stays
-        "outline": "none",  # the areas are filled solid with exact edges; no outline is drawn around them
+        "colour": "repainted",  # each area takes its nearest theme hue, its lightness moved ``flatten`` toward it
+        "outline": "ink" if outlines or edges else "none",
+        "outlined": len(outlines),
+        "edges": len(edges),
+        "flatten": look.flatten,
         "shapes": len(parts),
         "roles": ",".join(f"{r}:{n}" for r, n in roles.most_common()),
         "shift": traced.shift,

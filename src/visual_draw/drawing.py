@@ -20,7 +20,7 @@ from visual_draw.runs import Counts, FigureResult, Progress, Run, load_run, run_
 from visual_draw.settings import Settings
 from visual_draw.theme import Theme, load_theme
 
-PROMPT = Path(__file__).parent / "prompts" / "scene_spec_v4.md"
+PROMPT = Path(__file__).parent / "prompts" / "scene_spec_v5.md"
 GAP_PX = 24
 OVERRIDES = "overrides.json"
 

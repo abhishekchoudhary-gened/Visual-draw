@@ -45,6 +45,18 @@ class Crayon(_Frozen):
     hachure_gap: float = Field(gt=0)
 
 
+class CutoutLook(_Frozen):
+    """How a cut-out picture is redrawn: how far its colours move to the theme's, and which ink lines go over them."""
+
+    flatten: float = Field(0.0, ge=0, le=1)
+    """How far each colour's lightness moves to its theme colour's: 0 keeps the picture's shading, 1 is flat theme
+    colours."""
+    outline: bool = False
+    """Ink each object's silhouette, at the target's ``outline`` stroke, as every drawn figure is outlined."""
+    part_lines: float = Field(0.0, ge=0, le=1)
+    """Ink the edge of every colour area at least this share of the picture (thin lines; 0: none)."""
+
+
 class Target(_Frozen):
     """One screen a picture is made for. Sizes are in the final image's pixels."""
 
@@ -87,6 +99,7 @@ class Theme(_Frozen):
     font: Font
     colours: dict[str, str]
     targets: dict[Literal["web", "device"], Target]
+    cutout: CutoutLook = CutoutLook()
 
     @field_validator("colours")
     @classmethod

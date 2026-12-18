@@ -1,5 +1,5 @@
 {
-  "version": "theme-5",
+  "version": "theme-6",
   "seed": 7,
   "font": {
     "family": "Kalam",
@@ -78,5 +78,10 @@
       "min_shape_px": 28,
       "min_unit_px": 10
     }
+  },
+  "cutout": {
+    "flatten": 0.7,
+    "outline": true,
+    "part_lines": 0.03
   }
 }

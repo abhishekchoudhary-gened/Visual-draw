@@ -76,7 +76,7 @@ with no browser: the same spec always gives the same pixels.
 | 4 | The model writes the spec | done: draw or keep the textbook picture; see [findings](docs/stage-4-findings.md); multi-panel figures: [findings](docs/stage-4b-panels-findings.md) |
 | 5 | UI: run progress and side-by-side pictures | done: summary, filters, per-figure flow, failure reasons, full-size viewer; see [notes](docs/stage-5-findings.md) |
 | 6 | Comparison with production and a report | part 1: export script and offline comparison; the export needs production access we do not have |
-| Routes | The model chooses draw, cutout or crop; code falls back draw → cutout → crop; a reviewer can choose instead | done: prompt `scene_spec_v4`, `routes.py`, route picker in the Visuals tab; see [notes](docs/routes-and-speed.md) |
+| Routes | The model chooses draw, cutout or crop; code falls back draw → cutout → crop; a reviewer can choose instead | done: prompt `scene_spec_v5` (draw, then cutout; crop last), `routes.py`, route picker in the Visuals tab; see [notes](docs/routes-and-speed.md) |
 | Speed | One Node worker, one core, no solver unless needed | done: see [notes](docs/routes-and-speed.md) |
 
 ## Rules

@@ -81,8 +81,8 @@ function timingLine(f) {
 function lookLine(f) {
   const look = f.results?.web?.look;
   if (!look || !look.colour) return '';
-  const colour = { theme: 'redrawn in theme colours', repainted: 'repainted in theme hues, shading kept', 'as printed': 'textbook colours, unchanged' }[look.colour] ?? look.colour;
-  const outline = { crayon: 'crayon outlines', none: 'no outline drawn' }[look.outline] ?? look.outline;
+  const colour = { theme: 'redrawn in theme colours', repainted: look.flatten ? `repainted in theme colours (${Math.round(look.flatten * 100)}% flattened)` : 'repainted in theme hues, shading kept', 'as printed': 'textbook colours, unchanged' }[look.colour] ?? look.colour;
+  const outline = { crayon: 'crayon outlines', ink: `ink outlines (${look.outlined ?? 0} objects, ${look.edges ?? 0} inner edges)`, none: 'no outline drawn' }[look.outline] ?? look.outline;
   const parts = [colour, outline];
   if (look.shapes != null) parts.push(`${look.shapes} shapes`);
   if (look.roles) parts.push(`colours ${look.roles}`);

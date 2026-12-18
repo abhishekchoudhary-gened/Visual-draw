@@ -5,14 +5,16 @@ model: a few milliseconds to a few hundred on one CPU core (OpenCV is held to on
 1. **Background**: the page's colour (the median of the picture's border) and every pixel near it that touches the
    border is background. What is left are the objects.
 2. **Colours**: the objects' pixels are smoothed (so texture does not break areas into specks) and grouped into a few
-   colours (k-means). Each group takes the nearest theme colour's hue but keeps its own lightness, so the picture is
-   repainted in the theme's palette with its shading intact.
+   colours (k-means). Each group takes the nearest theme colour's hue, and its lightness moves ``flatten`` of the way
+   to that colour's own (0 keeps the picture's shading, 1 paints it in the theme's flat colours).
 3. **Shapes**: each colour's area is traced into polygons, drawn biggest first so smaller parts sit on top.
 4. **Thin strokes**: a long line too thin to survive step 1's clean-up (a kite's string) is kept. When the textbook
    labels the picture (``drop_arrows``: the cutout has callouts), a straight line or bar standing on the page is its
    own label arrow, which our callouts replace, and is dropped. Without labels nothing is dropped: a pen held up is a
    straight grey bar too.
 5. **Obstacles**: one convex outline per object, for placing callout labels around them (few and cheap for Penrose).
+6. **Silhouettes**: each object's own outline (not its convex hull), which the layout inks over the fills so the
+   cutout reads as drawn, like every other figure.
 
 ``feasible`` says, before any of this, whether a picture is a cutout at all: a flat illustration on a plain page is;
 a photo or a full scene, with no plain page around it, is not (it stays a textbook crop).
@@ -20,7 +22,7 @@ a photo or a full scene, with no plain page around it, is not (it stays a textbo
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
@@ -40,6 +42,8 @@ RECTANGLE_FILL = 0.85
 FRAMED_LIMIT = 0.4
 """A picture that is this much framed pictures stays a textbook crop."""
 SEED = 7
+NEUTRAL_ROLES = frozenset({"ink", "dim", "paper"})
+"""Theme roles that are not colours: a repaint is never flattened toward them."""
 THIN_MIN_LENGTH = 0.08
 """A thin stroke shorter than this share of the picture's longer side is a speck or a printed letter: dropped."""
 STRAIGHT = 0.02
@@ -75,6 +79,8 @@ class Traced:
     """(polygon, colour role, #hex in that role's hue at the area's own lightness), in pixels, biggest first."""
     objects: list[list[tuple[float, float]]]
     """One convex outline per object, biggest first."""
+    silhouettes: list[list[tuple[float, float]]] = field(default_factory=list)
+    """Each object's own outline, biggest first: what the layout inks."""
     shift: float = 0.0
     """How far the repaint moved the picture's colours: the area-weighted mean CIE76 distance (Lab, 0-100+) between each
     area's own colour and its repainted one. Under about 10 the cut-out looks much like the printed picture."""
@@ -136,9 +142,10 @@ def _framed_share(background: np.ndarray) -> float:
     return framed / total
 
 
-def _repaint(centres_bgr: np.ndarray, palette: dict[str, str]) -> list[tuple[str, str]]:
+def _repaint(centres_bgr: np.ndarray, palette: dict[str, str], flatten: float = 0.0) -> list[tuple[str, str]]:
     """Each colour group's nearest theme role by hue, and its colour: that role's a/b (hue) at the group's own L
-    (lightness), in Lab. Greys and near-blacks take ``ink``/``dim``/``paper`` by lightness alone."""
+    (lightness) moved ``flatten`` of the way to the role's own L, in Lab. Greys and near-blacks take
+    ``ink``/``dim``/``paper`` by lightness alone."""
     roles = [r for r in palette if r != "paper"]
     rgb = np.array([[int(palette[r][i : i + 2], 16) for i in (1, 3, 5)] for r in roles], np.uint8)
     theme_lab = cv2.cvtColor(rgb[None, :, ::-1], cv2.COLOR_BGR2LAB)[0].astype(np.float32)
@@ -152,7 +159,10 @@ def _repaint(centres_bgr: np.ndarray, palette: dict[str, str]) -> list[tuple[str
         else:  # a colour: the nearest theme hue (a/b), at its own lightness
             role = roles[int(np.argmin(np.linalg.norm(theme_lab[:, 1:] - c[1:], axis=1)))]
             hue = theme_lab[roles.index(role)]
-            new = np.array([c[0], hue[1], hue[2]], np.float32)
+            # flattened only toward a real colour: a dull area nearest ink or dim keeps its own lightness, so a grey
+            # shirt does not turn near-black
+            pull = 0.0 if role in NEUTRAL_ROLES else flatten
+            new = np.array([c[0] + (hue[0] - c[0]) * pull, hue[1], hue[2]], np.float32)
         bgr = cv2.cvtColor(new.clip(0, 255).astype(np.uint8)[None, None], cv2.COLOR_LAB2BGR)[0, 0]
         out.append((role, f"#{bgr[2]:02X}{bgr[1]:02X}{bgr[0]:02X}"))
     return out
@@ -226,9 +236,12 @@ def _printed_arrow(contour: np.ndarray, colour_bgr: np.ndarray, background: np.n
     return _on_page(shape, background, kernel)
 
 
-def trace(png: bytes, palette: dict[str, str], colours: int = 10, drop_arrows: bool = False) -> Traced:
+def trace(
+    png: bytes, palette: dict[str, str], colours: int = 10, drop_arrows: bool = False, flatten: float = 0.0
+) -> Traced:
     """Cut the objects out, repaint them in ``palette`` (role -> #hex, ``paper`` included), and trace them.
-    ``drop_arrows``: the textbook labels this picture, so its own straight label arrows are dropped."""
+    ``drop_arrows``: the textbook labels this picture, so its own straight label arrows are dropped. ``flatten``: how far
+    each colour's lightness moves to its theme colour's (step 2)."""
     image = _load(png)
     height, width = image.shape[:2]
     background, _ = _background(image)
@@ -277,7 +290,7 @@ def trace(png: bytes, palette: dict[str, str], colours: int = 10, drop_arrows: b
             if drop_arrows and _printed_arrow(c, colour, background, kernel):
                 continue
             found.append((area, poly, colour))
-    paint = _repaint(np.array([f[2] for f in found], np.float32), palette) if found else []
+    paint = _repaint(np.array([f[2] for f in found], np.float32), palette, flatten) if found else []
     parts = sorted(
         ((area, [(float(x), float(y)) for x, y in poly], role, hex_colour)
          for (area, poly, _), (role, hex_colour) in zip(found, paint, strict=True)),
@@ -293,12 +306,17 @@ def trace(png: bytes, palette: dict[str, str], colours: int = 10, drop_arrows: b
     count, comp, stats, _ = cv2.connectedComponentsWithStats(drawn, connectivity=8)
     big = sorted((i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] >= min_area * 4),
                  key=lambda i: -stats[i, cv2.CC_STAT_AREA])[:MAX_OBJECTS]
-    objects = []
+    objects, silhouettes = [], []
     for i in big:
-        hull = cv2.convexHull(cv2.findNonZero((comp == i).astype(np.uint8))).reshape(-1, 2)
+        own = (comp == i).astype(np.uint8)
+        hull = cv2.convexHull(cv2.findNonZero(own)).reshape(-1, 2)
         objects.append([(float(x), float(y)) for x, y in hull])
+        contours, _ = cv2.findContours(own, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        edge = _simplify(max(contours, key=cv2.contourArea), max(width, height))
+        if len(edge) >= 3:
+            silhouettes.append([(float(x), float(y)) for x, y in edge])
     shift = _shift([f[0] for f in found], [f[2] for f in found], [h for _, h in paint]) if found else 0.0
-    return Traced(width, height, [(p, r, h) for _, p, r, h in parts], objects, shift)
+    return Traced(width, height, [(p, r, h) for _, p, r, h in parts], objects, silhouettes, shift)
 
 
 def _lab(bgr: np.ndarray) -> np.ndarray:

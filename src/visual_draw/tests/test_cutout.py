@@ -3,6 +3,7 @@
 import io
 
 import numpy as np
+import pytest
 from PIL import Image, ImageDraw
 
 from visual_draw.boxes import move_point, reference_box, tight_box
@@ -115,3 +116,48 @@ def test_a_callout_off_the_drawing_moves_onto_the_nearest_part_or_fails_its_chec
     assert drawn((153 / 600, 50 / 400)).ok  # just above the top corner: moved onto it
     missed = drawn((560 / 600, 60 / 400))  # empty page, far from everything
     assert not missed.ok and "Corner" in missed.detail
+
+
+def _lightness(hex_colour: str) -> float:
+    rgb = np.array([[[int(hex_colour[i : i + 2], 16) for i in (5, 3, 1)]]], np.uint8)
+    import cv2
+
+    return float(cv2.cvtColor(rgb, cv2.COLOR_BGR2LAB)[0, 0, 0])
+
+
+def test_flattening_moves_colours_to_the_theme_and_leaves_greys_alone():
+    from visual_draw.draw.cutout import _repaint
+
+    palette = load_theme().colours
+    pale_orange, grey = [200, 225, 250], [150, 150, 150]  # BGR
+    kept = _repaint(np.array([pale_orange, grey], np.float32), palette, 0.0)
+    flat = _repaint(np.array([pale_orange, grey], np.float32), palette, 1.0)
+    assert kept[0][0] == flat[0][0] and _lightness(flat[0][1]) == pytest.approx(_lightness(palette[flat[0][0]]), abs=3)
+    assert kept[1] == flat[1]  # a grey keeps its own lightness
+
+
+def test_each_object_has_its_own_silhouette():
+    traced = trace(_illustration(), load_theme().colours)
+    assert traced.silhouettes and len(traced.silhouettes) == len(traced.objects)
+    assert all(len(s) >= 3 for s in traced.silhouettes)
+
+
+def test_a_cutout_is_inked_and_says_so(tmp_path):
+    from visual_draw.draw.pipeline import draw
+    from visual_draw.draw.spec import Cutout, SceneSpec
+
+    path = tmp_path / "kite.png"
+    path.write_bytes(_kite_like(arrow=False))
+    spec = SceneSpec(id="synthetic", title="Synthetic",
+                     source={"book": "Synthetic", "pdf": "x.pdf", "pdf_page": 1, "crop": (0, 0, 1, 1)},
+                     figure=Cutout(image=str(path)))
+    theme = load_theme()
+    assert theme.cutout.outline and theme.cutout.flatten > 0
+    for screen in ("web", "device"):
+        drawn = draw(spec, screen, theme, verify=False)
+        assert drawn.ok, drawn.problems
+        assert drawn.look["outline"] == "ink" and drawn.look["outlined"] >= 1
+    bare = draw(spec, "web", theme.model_copy(update={"cutout": theme.cutout.model_copy(update={"outline": False,
+                                                                                               "part_lines": 0})}),
+                verify=False)
+    assert bare.look["outline"] == "none"
