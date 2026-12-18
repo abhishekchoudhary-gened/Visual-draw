@@ -1,20 +1,27 @@
-"""Cutout: a textbook illustration cut out of its page, repainted in the theme's colours and traced into shapes, so it
-is drawn like every other figure (crayon look, any screen, our own callout labels). Classic image processing only, no
-model: a few milliseconds to a few hundred on one CPU core (OpenCV is held to one thread), and the same picture always gives the same shapes.
+"""Cutout: a textbook illustration cut out of its page, repainted in a palette and traced into shapes, so it is drawn
+like every other figure (any screen, our own callout labels). Classic image processing only, no model: about a second
+on one CPU core (OpenCV is held to one thread), and the same picture always gives the same shapes.
 
-1. **Background**: the page's colour (the median of the picture's border) and every pixel near it that touches the
-   border is background. What is left are the objects.
-2. **Colours**: the objects' pixels are smoothed (so texture does not break areas into specks) and grouped into a few
-   colours (k-means). Each group takes the nearest theme colour's hue, and its lightness moves ``flatten`` of the way
-   to that colour's own (0 keeps the picture's shading, 1 paints it in the theme's flat colours).
-3. **Shapes**: each colour's area is traced into polygons, drawn biggest first so smaller parts sit on top.
-4. **Thin strokes**: a long line too thin to survive step 1's clean-up (a kite's string) is kept. When the textbook
+1. **Size**: a small picture is enlarged (smoothly) before tracing, and the route traces a sharp copy rendered from the
+   PDF when there is one (``visual_draw.sharp``): traced at a hundred pixels, every edge is a staircase.
+2. **Background**: the page's colour (the median of the picture's border) and every pixel near it that touches the
+   border is background. What is left are the objects, less the printed letters of their labels (small thin marks).
+3. **Colours**: the objects' pixels are smoothed, grouped into colours (k-means in Lab), and each group takes its
+   nearest swatch of the palette (``cutout_colours``): a larger palette than the theme's, so a pink shape stays pink.
+   Each pixel then takes its neighbours' most common colour, except on a printed line (thin, darker than both its
+   sides); specks and the soft rims between colours join their neighbours, so every pixel belongs to a drawn area.
+4. **Shapes**: each area becomes an exact shape when it is one (a rectangle, a polygon, a circle, an ellipse:
+   ``vectorise``), else its smoothed outline. Areas are drawn whole, the ones enclosing more first, so what an area
+   encloses is drawn over it: the picture is rebuilt with no gaps and no holes to cut.
+5. **Thin strokes**: a long line too thin to survive step 2's clean-up (a kite's string) is kept. When the textbook
    labels the picture (``drop_arrows``: the cutout has callouts), a straight line or bar standing on the page is its
    own label arrow, which our callouts replace, and is dropped. Without labels nothing is dropped: a pen held up is a
    straight grey bar too.
-5. **Obstacles**: one convex outline per object, for placing callout labels around them (few and cheap for Penrose).
-6. **Silhouettes**: each object's own outline (not its convex hull), which the layout inks over the fills so the
-   cutout reads as drawn, like every other figure.
+6. **Obstacles and silhouettes**: one convex outline per object, for placing callout labels around them, and each
+   object's own outline (its exact shape when it is one), which the layout inks over the fills. An outline drawing
+   keeps its own printed lines instead.
+7. **Likeness**: the traced areas are drawn back over the picture and compared (``cutout_colours.likeness``); the
+   layout's ``likeness`` check fails a cut-out that does not look enough like it, and the figure falls back to the crop.
 
 ``feasible`` says, before any of this, whether a picture is a cutout at all: a flat illustration on a plain page is;
 a photo or a full scene, with no plain page around it, is not (it stays a textbook crop).
@@ -22,13 +29,21 @@ a photo or a full scene, with no plain page around it, is not (it stays a textbo
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
 
-MAX_SIDE_PX = 900
+from visual_draw.draw.cutout_colours import INK_L, lab, lab_of, likeness, nearest_swatches, roles_of
+from visual_draw.draw.vectorise import shape_of
+
+MAX_SIDE_PX = 1400
 """Pictures are traced at most this big: enough detail for the web picture, and it bounds the work."""
+MIN_SIDE_PX = 1000
+"""A smaller picture is enlarged (smoothly, at most ``MAX_UPSCALE`` times) before tracing: a textbook crop can be a
+hundred pixels across, and traced at that size every edge is a staircase."""
+MAX_UPSCALE = 4
 PAGE_TOLERANCE = 28
 """How far (RGB distance) from the page's colour a pixel may be and still be background."""
 MIN_PART_SHARE = 0.00025
@@ -42,14 +57,47 @@ RECTANGLE_FILL = 0.85
 FRAMED_LIMIT = 0.4
 """A picture that is this much framed pictures stays a textbook crop."""
 SEED = 7
-NEUTRAL_ROLES = frozenset({"ink", "dim", "paper"})
-"""Theme roles that are not colours: a repaint is never flattened toward them."""
+MIN_COLOURS = 12
+"""At least this many colour groups are found; groups that land on the same swatch then merge."""
+MODE_SIZE = 5
+"""The window (pixels) over which a pixel takes its neighbours' most common colour."""
+LINE_L = 45
+"""A colour darker than this (Lab L) may be a printed line, however thin: it is never taken for a soft rim."""
+LINE_CONTRAST = 20
+"""How much darker (Lab L) than its surroundings on both sides a printed line is."""
+LINE_MAX_SCALE = 3
+"""On a picture enlarged more than this for tracing, a printed line is a pixel or two of blur: it is smoothed like the
+rest (an enlarged picture's dark shading would otherwise be kept as noise)."""
+LINE_ART = 0.04
+"""A picture whose ink is at least this share of its objects, in thin lines, is an outline drawing: its colours run on
+under the lines, and the lines are drawn over them."""
+LINE_HALF_WIDTH = 0.006
+"""Ink whose typical half-width is at most this share of the picture's longer side is lines, not solid shapes."""
+GROW = 1.0
+"""Free colour areas are pushed out by this many pixels (of the picture as printed) so neighbours overlap and no page
+shows between them. Ink is not: it would thicken every printed line."""
+SLIVER_PX = 0.8
+"""A colour area no wider than this anywhere (pixels of the picture as printed, half-width) is the soft rim between
+two colours, not an area of its own."""
+LETTER_SHARE = 0.05
+"""A mark smaller than this share of the picture's longer side may be a printed letter."""
+LETTER_STROKE = 0.16
+"""A small mark whose strokes are at most this thick (half-width, as a share of its size) is a letter, not a dot."""
+WHOLE = 0.9
+"""An object one shape covers this much of is outlined by that shape."""
+PAGE_L = 97
+"""A swatch at least this light (Lab L) is page white."""
+SOLID = 0.5
+"""An object that fills less than this share of its own outline is a frame or a ring: it is not outlined."""
+"""An object one shape covers this much of is outlined by that shape."""
 THIN_MIN_LENGTH = 0.08
 """A thin stroke shorter than this share of the picture's longer side is a speck or a printed letter: dropped."""
 STRAIGHT = 0.02
 """A stroke straying from its best straight line by at most this share of its length (or 1.5 px) is straight."""
 ARROW_RATIO = 10
 """A grey or black part this many times longer than it is thick, standing on the page, is a printed arrow."""
+ARROW_STRAIGHT = 80
+"""The share (percentile) of a printed arrow's outline that must lie along its line: the rest is its head."""
 BAR_FILL = 0.6
 """A straight bar fills most of its tightest enclosing rectangle; a curved stroke does not."""
 LEVEL_DEGREES = 5
@@ -83,16 +131,25 @@ class Traced:
     """Each object's own outline, biggest first: what the layout inks."""
     shift: float = 0.0
     """How far the repaint moved the picture's colours: the area-weighted mean CIE76 distance (Lab, 0-100+) between each
-    area's own colour and its repainted one. Under about 10 the cut-out looks much like the printed picture."""
+    area's own colour and its swatch. Under about 10 the cut-out looks much like the printed picture."""
+    likeness: tuple[float, float] = (1.0, 0.0)
+    """How much the drawn cut-out looks like the picture: (overlap with its objects, 0-1; mean colour difference, CIE76)."""
+    line_art: bool = False
+    """An outline drawing: its own printed lines are drawn over the colours, so it needs no outline of ours."""
+    kinds: dict[str, int] = field(default_factory=dict)
+    """How many areas became each kind of shape: rectangle, polygon, circle, ellipse, free."""
 
 
-def _load(png: bytes) -> np.ndarray:
+def _load(png: bytes, upscale: bool = False) -> np.ndarray:
     image = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError("not an image")
-    scale = MAX_SIDE_PX / max(image.shape[:2])
-    if scale < 1:
-        image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    side = max(image.shape[:2])
+    if side > MAX_SIDE_PX:
+        image = cv2.resize(image, None, fx=MAX_SIDE_PX / side, fy=MAX_SIDE_PX / side, interpolation=cv2.INTER_AREA)
+    elif upscale and side < MIN_SIDE_PX:
+        scale = min(MAX_UPSCALE, MIN_SIDE_PX / side)
+        image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
     return image
 
 
@@ -142,45 +199,8 @@ def _framed_share(background: np.ndarray) -> float:
     return framed / total
 
 
-def _repaint(centres_bgr: np.ndarray, palette: dict[str, str], flatten: float = 0.0) -> list[tuple[str, str]]:
-    """Each colour group's nearest theme role by hue, and its colour: that role's a/b (hue) at the group's own L
-    (lightness) moved ``flatten`` of the way to the role's own L, in Lab. Greys and near-blacks take
-    ``ink``/``dim``/``paper`` by lightness alone."""
-    roles = [r for r in palette if r != "paper"]
-    rgb = np.array([[int(palette[r][i : i + 2], 16) for i in (1, 3, 5)] for r in roles], np.uint8)
-    theme_lab = cv2.cvtColor(rgb[None, :, ::-1], cv2.COLOR_BGR2LAB)[0].astype(np.float32)
-    lab = cv2.cvtColor(centres_bgr.clip(0, 255).astype(np.uint8)[None], cv2.COLOR_BGR2LAB)[0].astype(np.float32)
-    out = []
-    for c in lab:
-        chroma = float(np.hypot(c[1] - 128, c[2] - 128))
-        if chroma < 12:  # a grey: keep it grey, at its own lightness
-            role = "ink" if c[0] < 70 else "dim" if c[0] < 200 else "paper"
-            new = np.array([c[0], 128, 128], np.float32)
-        else:  # a colour: the nearest theme hue (a/b), at its own lightness
-            role = roles[int(np.argmin(np.linalg.norm(theme_lab[:, 1:] - c[1:], axis=1)))]
-            hue = theme_lab[roles.index(role)]
-            # flattened only toward a real colour: a dull area nearest ink or dim keeps its own lightness, so a grey
-            # shirt does not turn near-black
-            pull = 0.0 if role in NEUTRAL_ROLES else flatten
-            new = np.array([c[0] + (hue[0] - c[0]) * pull, hue[1], hue[2]], np.float32)
-        bgr = cv2.cvtColor(new.clip(0, 255).astype(np.uint8)[None, None], cv2.COLOR_LAB2BGR)[0, 0]
-        out.append((role, f"#{bgr[2]:02X}{bgr[1]:02X}{bgr[0]:02X}"))
-    return out
-
-
-MAX_POINTS = 160
 SAMPLE = 40_000
 """Colours are found on at most this many pixels; every pixel then takes the nearest one."""
-
-
-def _simplify(contour: np.ndarray, side: int) -> np.ndarray:
-    """The contour with as few points as keep its shape, at most ``MAX_POINTS`` (a looser fit only when needed)."""
-    epsilon = 0.0018 * side
-    poly = cv2.approxPolyDP(contour, epsilon, True)
-    while len(poly) > MAX_POINTS:
-        epsilon *= 1.5
-        poly = cv2.approxPolyDP(contour, epsilon, True)
-    return poly.reshape(-1, 2)
 
 
 def _straight(points: np.ndarray, percentile: float = 100) -> bool:
@@ -229,103 +249,231 @@ def _printed_arrow(contour: np.ndarray, colour_bgr: np.ndarray, background: np.n
         return False
     solid = cv2.contourArea(contour) >= BAR_FILL * w * h
     level = min(angle % 90, 90 - angle % 90) <= LEVEL_DEGREES
-    if not (solid or (level and _straight(contour.reshape(-1, 2), percentile=90))):
+    if not (solid or (level and _straight(contour.reshape(-1, 2), percentile=ARROW_STRAIGHT))):
         return False
     shape = np.zeros(background.shape, np.uint8)
     cv2.drawContours(shape, [contour], -1, 1, cv2.FILLED)
     return _on_page(shape, background, kernel)
 
 
+def _mode(labels: np.ndarray, mask: np.ndarray, size: int) -> np.ndarray:
+    """Each pixel of ``mask`` takes the label most common around it: the soft edge a printed colour has (a pixel or two
+    halfway between its neighbours) joins one of them instead of becoming a sliver of its own."""
+    present = np.unique(labels[mask])
+    best = np.zeros(labels.shape, np.float32)
+    out = labels.copy()
+    for value in present:
+        share = cv2.blur((labels == value).astype(np.float32), (size, size))
+        better = share > best
+        out[better & mask] = value
+        best = np.maximum(best, share)
+    return out
+
+
+def _fill_from_nearest(labels: np.ndarray, unknown: np.ndarray) -> np.ndarray:
+    """``unknown`` pixels take the label of the nearest pixel that has one (never -1, the page around the objects)."""
+    source = ~unknown & (labels >= 0)
+    if not unknown.any() or not source.any():
+        return labels
+    _, nearest = cv2.distanceTransformWithLabels(
+        (~source).astype(np.uint8), cv2.DIST_L2, 3, labelType=cv2.DIST_LABEL_PIXEL
+    )
+    lut = np.full(int(nearest.max()) + 1, -1, labels.dtype)
+    lut[nearest[source]] = labels[source]
+    out = labels.copy()
+    out[unknown] = lut[nearest[unknown]]
+    return out
+
+
+def _absorb_specks(labels: np.ndarray, mask: np.ndarray, min_area: float, sliver: float, keep: set[int]) -> np.ndarray:
+    """Areas smaller than ``min_area`` (texture, specks), and slivers no wider than ``sliver`` pixels anywhere (the
+    soft rim between a colour and the page, or between two colours), take their neighbours' colour, so every pixel of
+    the objects belongs to an area that is drawn: no holes, nothing lost. Labels in ``keep`` (ink) keep their slivers:
+    a printed line is thin and is meant."""
+    unknown = np.zeros(labels.shape, bool)
+    for value in np.unique(labels[mask]):
+        own = (labels == value).astype(np.uint8)
+        count, comp, stats, _ = cv2.connectedComponentsWithStats(own, connectivity=8)
+        small = [i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] < min_area]
+        if int(value) not in keep:
+            width = cv2.distanceTransform(own, cv2.DIST_L2, 3)
+            for i in range(1, count):
+                x, y, w, h, _ = stats[i]
+                if w * h and float(width[y : y + h, x : x + w][comp[y : y + h, x : x + w] == i].max()) <= sliver:
+                    small.append(i)
+        if small:
+            unknown |= np.isin(comp, small)
+    unknown &= mask
+    if unknown.all() or not unknown.any():
+        return labels
+    return _fill_from_nearest(labels, unknown)
+
+
+def _areas(labels: np.ndarray, values, min_area: float):
+    """Every connected area of each label in ``values``: (the area inside its outline, label, its mask cut to its box,
+    x, y). The area inside its outline counts what it encloses: a ring of ink around a face encloses the face."""
+    for value in values:
+        count, comp, stats, _ = cv2.connectedComponentsWithStats((labels == value).astype(np.uint8), connectivity=8)
+        for i in range(1, count):
+            x, y, w, h, area = stats[i]
+            if area < min_area:
+                continue
+            local = comp[y : y + h, x : x + w] == i
+            contours, _ = cv2.findContours(local.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            filled = max(cv2.contourArea(c) for c in contours) if contours else 0.0
+            yield max(float(area), filled), int(value), local, int(x), int(y)
+
+
 def trace(
-    png: bytes, palette: dict[str, str], colours: int = 10, drop_arrows: bool = False, flatten: float = 0.0
+    png: bytes, palette: dict[str, str], colours: int = 10, drop_arrows: bool = False, swatches: list[str] | None = None
 ) -> Traced:
-    """Cut the objects out, repaint them in ``palette`` (role -> #hex, ``paper`` included), and trace them.
-    ``drop_arrows``: the textbook labels this picture, so its own straight label arrows are dropped. ``flatten``: how far
-    each colour's lightness moves to its theme colour's (step 2)."""
-    image = _load(png)
+    """Cut the objects out, repaint them in ``swatches`` (#hex; the theme's own colours when none), and trace them into
+    shapes. ``palette`` is the theme's (role -> #hex): each area records its nearest role. ``drop_arrows``: the
+    textbook labels this picture, so its own straight label arrows are dropped."""
+    swatches = list(swatches or palette.values())
+    image = _load(png, upscale=True)
+    scale = image.shape[1] / _load(png).shape[1]  # how much a small picture was enlarged for tracing
     height, width = image.shape[:2]
+    side = max(width, height)
     background, _ = _background(image)
     kernel = np.ones((3, 3), np.uint8)
     raw = (~background).astype(np.uint8)
     bodies = cv2.morphologyEx(raw, cv2.MORPH_OPEN, kernel)
-    strokes, thick_strokes = _thin_strokes(raw, bodies, kernel, max(width, height), drop_arrows)
-    fg = bodies | thick_strokes
+    strokes, thick_strokes = _thin_strokes(raw, bodies, kernel, side, drop_arrows)
+    fg = (bodies | thick_strokes).astype(bool) & ~_letters(image, raw, side)
     min_area = MIN_PART_SHARE * width * height
 
-    smooth = cv2.medianBlur(image, 5)
-    if strokes.any():  # the blur would wash a thin line out to page colour: it keeps its own
-        smooth[thick_strokes.astype(bool) & ~bodies.astype(bool)] = (
-            image[strokes.astype(bool)].mean(axis=0)
-        )
-    mask = fg.astype(bool)
-    pixels = smooth[mask].astype(np.float32)
+    smooth = cv2.bilateralFilter(image, 9, 30, 5)
+    if strokes.any():  # the filter would wash a thin line out to page colour: it keeps its own
+        smooth[thick_strokes.astype(bool) & ~bodies.astype(bool)] = image[strokes.astype(bool)].mean(axis=0)
+    image_lab = lab(smooth.astype(np.float32))
+    pixels = image_lab[fg]
     if len(pixels) < colours:
         return Traced(width, height, [], [])
     rng = np.random.default_rng(SEED)
-    sample = pixels[rng.choice(len(pixels), min(SAMPLE, len(pixels)), replace=False)]
-    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 1.0)
+    sample = pixels[rng.choice(len(pixels), min(SAMPLE, len(pixels)), replace=False)].astype(np.float32)
+    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 0.5)
     cv2.setRNGSeed(SEED)
-    _, _, centres = cv2.kmeans(sample, colours, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
-    nearest = np.argmin(((pixels[:, None, :] - centres[None]) ** 2).sum(axis=2), axis=1)
-    label_image = np.full((height, width), -1, np.int32)
-    label_image[mask] = nearest
+    k = min(max(colours, MIN_COLOURS), len(sample))
+    _, _, centres = cv2.kmeans(sample, k, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
+    # Each pixel takes its group's swatch: groups that land on the same swatch become one colour, while a pink shape
+    # stays pink.
+    to_swatch = nearest_swatches(centres, swatches)
+    group = np.argmin((centres**2).sum(axis=1)[None] - 2 * pixels @ centres.T, axis=1)  # nearest centre
+    labels = np.full((height, width), -1, np.int32)
+    labels[fg] = to_swatch[group]
+    swatch_lab = lab_of(swatches)
+    lines = {int(v) for v in np.unique(labels[fg]) if swatch_lab[v][0] < LINE_L}  # printed lines may be dark brown
+    window = MODE_SIZE * round(scale) | 1
+    # a printed line: a dark colour, darker than what lies on both sides of it (a black-hat of the lightness)
+    lightness = image_lab[..., 0]
+    hat = cv2.morphologyEx(lightness, cv2.MORPH_BLACKHAT, np.ones((window, window), np.uint8))
+    printed = np.isin(labels, list(lines)) & (hat >= LINE_CONTRAST) & (scale <= LINE_MAX_SCALE)
+    smoothed = _mode(labels, fg, window)
+    labels = np.where(printed, labels, smoothed)  # a thin printed line is kept, not voted away by its neighbours
+    labels[~fg] = -1
+    dark = {int(v) for v in np.unique(labels[fg]) if swatch_lab[v][0] < INK_L}
+    labels = _absorb_specks(labels, fg, min_area, SLIVER_PX * scale, lines)
+    ink = np.isin(labels, list(dark)) if dark else np.zeros_like(fg)
+    line_art = float(ink.sum()) >= LINE_ART * float(fg.sum()) and _thin(ink, side)
+    roles = roles_of(swatches, palette)
 
-    # Each traced area is repainted from its own average colour, not its group's: a small area that k-means merged
-    # with a bigger one of a similar colour (a yellow sun in a yellow-green field) keeps its own hue.
-    found: list[tuple[float, np.ndarray, np.ndarray]] = []
-    for k in range(len(centres)):
-        group = cv2.morphologyEx((label_image == k).astype(np.uint8), cv2.MORPH_CLOSE, kernel)
-        contours, _ = cv2.findContours(group, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        for c in contours:
-            area = cv2.contourArea(c)
-            if area < min_area:
+    # Every area is drawn whole (no holes), the ones enclosing more first: what an area encloses is drawn after it,
+    # over it. As every pixel of the objects belongs to some area, the picture is rebuilt with no gaps; a ring of
+    # printed ink around a face is drawn, then the face inside it.
+    found: list[tuple[float, np.ndarray, int, str]] = []  # (area enclosed, polygon, swatch, kind)
+    shifts: list[tuple[float, float]] = []
+    for area, value, local, x, y in _areas(labels, np.unique(labels[fg]), min_area):
+        if drop_arrows:
+            # every outline point, so the long straight shaft outweighs the head when judging straightness
+            contours, _ = cv2.findContours(local.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            c = max(contours, key=cv2.contourArea) + np.array([x, y])
+            own = image[y : y + local.shape[0], x : x + local.shape[1]][local].mean(axis=0)
+            if _printed_arrow(c, own.astype(np.float32), background, kernel):
                 continue
-            poly = _simplify(c, max(width, height))
-            if len(poly) < 3:
-                continue
-            own = np.zeros((height, width), np.uint8)
-            cv2.drawContours(own, [c], -1, 1, cv2.FILLED)
-            own &= group
-            colour = np.array(cv2.mean(smooth, mask=own)[:3], np.float32)
-            if drop_arrows and _printed_arrow(c, colour, background, kernel):
-                continue
-            found.append((area, poly, colour))
-    paint = _repaint(np.array([f[2] for f in found], np.float32), palette, flatten) if found else []
-    parts = sorted(
-        ((area, [(float(x), float(y)) for x, y in poly], role, hex_colour)
-         for (area, poly, _), (role, hex_colour) in zip(found, paint, strict=True)),
-        key=lambda p: -p[0],
-    )
+        shape = shape_of(local, x, y, side, 0.0 if value in dark else GROW * scale)
+        if shape is None:
+            continue
+        found.append((area, shape[1], value, shape[0]))
+        own_lab = image_lab[y : y + local.shape[0], x : x + local.shape[1]][local].mean(axis=0)
+        shifts.append((float(local.sum()), float(np.linalg.norm(own_lab - swatch_lab[value]))))
+    found.sort(key=lambda f: -f[0])
+    parts = [([(float(px), float(py)) for px, py in poly], roles[v], swatches[v]) for _, poly, v, _ in found]
 
-    # Obstacles are the bodies of what is drawn: not the printed arrows dropped above, and not a thin string, which
-    # would join two objects into one outline covering both.
+    # Obstacles and silhouettes are the bodies of what is drawn: not the printed arrows dropped above, and not a thin
+    # string, which would join two objects into one outline covering both.
+    # White areas are left out: the page enclosed by a matchstick triangle is drawn (white), but is not the object.
     drawn = np.zeros((height, width), np.uint8)
-    for _, poly, _ in found:
-        cv2.fillPoly(drawn, [poly.astype(np.int32)], 1)
+    for _, poly, v, _ in found:
+        cv2.fillPoly(drawn, [np.round(poly).astype(np.int32)], 0 if swatch_lab[v][0] >= PAGE_L else 1)
     drawn = cv2.morphologyEx(drawn & bodies, cv2.MORPH_OPEN, kernel)
     count, comp, stats, _ = cv2.connectedComponentsWithStats(drawn, connectivity=8)
     big = sorted((i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] >= min_area * 4),
                  key=lambda i: -stats[i, cv2.CC_STAT_AREA])[:MAX_OBJECTS]
     objects, silhouettes = [], []
     for i in big:
-        own = (comp == i).astype(np.uint8)
-        hull = cv2.convexHull(cv2.findNonZero(own)).reshape(-1, 2)
-        objects.append([(float(x), float(y)) for x, y in hull])
-        contours, _ = cv2.findContours(own, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        edge = _simplify(max(contours, key=cv2.contourArea), max(width, height))
-        if len(edge) >= 3:
-            silhouettes.append([(float(x), float(y)) for x, y in edge])
-    shift = _shift([f[0] for f in found], [f[2] for f in found], [h for _, h in paint]) if found else 0.0
-    return Traced(width, height, [(p, r, h) for _, p, r, h in parts], objects, silhouettes, shift)
+        x, y, w, h, area = stats[i]
+        own = comp[y : y + h, x : x + w] == i
+        hull = cv2.convexHull(cv2.findNonZero(own.astype(np.uint8))).reshape(-1, 2) + np.array([x, y])
+        objects.append([(float(px), float(py)) for px, py in hull])
+        # an object that is one shape (a printed square) is outlined by that very shape, not a second trace of it
+        if area < SOLID * _filled(own):
+            continue  # a frame (a matchstick triangle): its outline would only run round the outside
+        whole = next((parts[j][0] for j, f in enumerate(found) if f[0] >= WHOLE * area
+                      and _inside(own, x, y, f[1])), None)
+        if whole is None:
+            traced_edge = shape_of(own, int(x), int(y), side)
+            whole = [(float(px), float(py)) for px, py in traced_edge[1]] if traced_edge else None
+        if whole:
+            silhouettes.append(whole)
+    total = sum(a for a, _ in shifts) or 1.0
+    shift = round(sum(a * d for a, d in shifts) / total, 1)
+    kinds = Counter(kind.split("-")[0] for *_, kind in found)
+    alike = likeness(width, height, parts, image_lab, fg)
+    # back to the picture's own pixels, as it was given (it may have been enlarged to be traced)
+    def back(poly):
+        return [(px / scale, py / scale) for px, py in poly]
+
+    shrunk = {id(p): back(p) for p, _, _ in parts}
+    return Traced(
+        width / scale, height / scale, [(shrunk[id(p)], r, h) for p, r, h in parts], [back(o) for o in objects],
+        [shrunk.get(id(e)) or back(e) for e in silhouettes], shift, alike, line_art, dict(kinds),
+    )
 
 
-def _lab(bgr: np.ndarray) -> np.ndarray:
-    """8-bit BGR colours as CIE Lab (L 0-100, a and b about -128..127)."""
-    lab = cv2.cvtColor(bgr.clip(0, 255).astype(np.uint8)[None], cv2.COLOR_BGR2LAB)[0].astype(np.float32)
-    return np.column_stack([lab[:, 0] * 100 / 255, lab[:, 1] - 128, lab[:, 2] - 128])
+def _filled(own: np.ndarray) -> float:
+    contours, _ = cv2.findContours(own.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    return max((cv2.contourArea(c) for c in contours), default=0.0)
 
 
-def _shift(areas: list[float], own_bgr: list[np.ndarray], repainted: list[str]) -> float:
-    new = np.array([[int(h[i : i + 2], 16) for i in (5, 3, 1)] for h in repainted], np.float32)
-    distance = np.linalg.norm(_lab(np.array(own_bgr, np.float32)) - _lab(new), axis=1)
-    return round(float(np.average(distance, weights=np.array(areas, np.float64))), 1)
+def _letters(image: np.ndarray, raw: np.ndarray, side: int) -> np.ndarray:
+    """The printed letters around a picture (its labels): small marks made of thin strokes, with what they enclose (the
+    hole of an o). A dot is as wide as it is long, so it is kept; a letter's strokes are thin for its size."""
+    border = np.concatenate([image[0], image[-1], image[:, 0], image[:, -1]])
+    printed = (np.linalg.norm(image.astype(np.int16) - np.median(border, axis=0), axis=2) >= PAGE_TOLERANCE)
+    count, comp, stats, _ = cv2.connectedComponentsWithStats(raw, connectivity=8)
+    out = np.zeros(raw.shape, bool)
+    for i in range(1, count):
+        x, y, w, h, _ = stats[i]
+        if max(w, h) >= LETTER_SHARE * side:
+            continue
+        own = comp[y : y + h, x : x + w] == i
+        strokes = (own & printed[y : y + h, x : x + w]).astype(np.uint8)
+        half = float(cv2.distanceTransform(cv2.copyMakeBorder(strokes, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0),
+                                           cv2.DIST_L2, 3).max())
+        if half <= LETTER_STROKE * max(w, h):
+            out[y : y + h, x : x + w] |= own
+    return out
+
+
+def _inside(own: np.ndarray, x: int, y: int, poly: np.ndarray) -> bool:
+    """Is the polygon's centre on this object (its mask, cut to its box at x, y)?"""
+    cx, cy = (int(v) for v in np.round(poly.mean(axis=0) - (x, y)))
+    return 0 <= cy < own.shape[0] and 0 <= cx < own.shape[1] and bool(own[cy, cx])
+
+
+def _thin(mask: np.ndarray, side: int) -> bool:
+    """Is this mostly thin lines (an outline drawing's ink), not solid blobs? Its typical half-width is small."""
+    dist = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 3)
+    inner = dist[dist > 0]
+    return bool(len(inner)) and float(np.percentile(inner, 90)) <= LINE_HALF_WIDTH * side

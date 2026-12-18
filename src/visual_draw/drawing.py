@@ -18,6 +18,7 @@ from visual_draw.extract import ExtractError, write_specs
 from visual_draw.routes import ROUTES, Route, choose
 from visual_draw.runs import Counts, FigureResult, Progress, Run, load_run, run_dir
 from visual_draw.settings import Settings
+from visual_draw.sharp import sharp_picture
 from visual_draw.theme import Theme, load_theme
 
 PROMPT = Path(__file__).parent / "prompts" / "scene_spec_v5.md"
@@ -170,7 +171,10 @@ def _draw_one(
     spec_id = "".join(ch if ch.isalnum() else "-" for ch in f.id.lower()).strip("-")
     base = {"id": spec_id, "title": reply.title, "caption": reply.caption, "source": _source(run, group)}
     routed = time.perf_counter()
-    chosen = choose(reply, group["crops"], picture, base, fig_dir, data_dir, theme, forced)
+    crops = group["crops"]
+    sharp = sharp_picture(root / "source.pdf", crops[0]["pdf_page"], tuple(crops[0]["box"]), fig_dir / "sharp.png") \
+        if len(crops) == 1 and "box" in crops[0] else None
+    chosen = choose(reply, crops, picture, base, fig_dir, data_dir, theme, forced, sharp)
     routes_s = time.perf_counter() - routed
     if chosen.spec is not None:
         (fig_dir / "spec.json").write_text(chosen.spec.model_dump_json(indent=2), encoding="utf-8")

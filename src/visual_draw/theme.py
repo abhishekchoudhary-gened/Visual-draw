@@ -46,15 +46,22 @@ class Crayon(_Frozen):
 
 
 class CutoutLook(_Frozen):
-    """How a cut-out picture is redrawn: how far its colours move to the theme's, and which ink lines go over them."""
+    """How a cut-out picture is redrawn: the colours it is painted in, which ink lines go over them, and how much it
+    must look like the picture to be used at all."""
 
-    flatten: float = Field(0.0, ge=0, le=1)
-    """How far each colour's lightness moves to its theme colour's: 0 keeps the picture's shading, 1 is flat theme
-    colours."""
+    palette: tuple[str, ...] = ()
+    """The swatches (#hex) every area is painted in, its nearest one; empty: the theme's own colours. A larger palette
+    than the theme's, so a pink shape stays pink and a sky stays pale, but every cut-out still uses one set of colours."""
     outline: bool = False
-    """Ink each object's silhouette, at the target's ``outline`` stroke, as every drawn figure is outlined."""
+    """Ink each object's silhouette, at the target's ``outline`` stroke, as every drawn figure is outlined (not an
+    outline drawing's: its own printed lines are drawn)."""
     part_lines: float = Field(0.0, ge=0, le=1)
     """Ink the edge of every colour area at least this share of the picture (thin lines; 0: none)."""
+    min_overlap: float = Field(0.0, ge=0, le=1)
+    """The cut-out must cover at least this share of the picture's objects (intersection over union), else it fails its
+    ``likeness`` check and the figure falls back to the textbook crop."""
+    max_colour_difference: float = Field(100.0, ge=0)
+    """The mean colour difference (CIE76) between the cut-out and the picture may be at most this."""
 
 
 class Target(_Frozen):

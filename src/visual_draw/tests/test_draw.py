@@ -36,7 +36,7 @@ def test_every_example_passes_every_check_on_both_screens(spec, screen):
     assert drawn.ok, [(c.name, c.detail) for c in drawn.checks if not c.ok] or drawn.error
     assert {c.name for c in drawn.checks} == {
         "text-bounds", "text-overlap", "block-overlap", "text-size", "text-on-drawing", "leader-crossing", "picture-text",
-        "shape-size", "callout-target", "repeatable",
+        "shape-size", "callout-target", "likeness", "repeatable",
     }
 
 

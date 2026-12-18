@@ -3,7 +3,6 @@
 import io
 
 import numpy as np
-import pytest
 from PIL import Image, ImageDraw
 
 from visual_draw.boxes import move_point, reference_box, tight_box
@@ -118,22 +117,81 @@ def test_a_callout_off_the_drawing_moves_onto_the_nearest_part_or_fails_its_chec
     assert not missed.ok and "Corner" in missed.detail
 
 
-def _lightness(hex_colour: str) -> float:
-    rgb = np.array([[[int(hex_colour[i : i + 2], 16) for i in (5, 3, 1)]]], np.uint8)
+def _lab(hex_colour: str) -> np.ndarray:
     import cv2
 
-    return float(cv2.cvtColor(rgb, cv2.COLOR_BGR2LAB)[0, 0, 0])
+    rgb = np.array([[[int(hex_colour[i : i + 2], 16) for i in (5, 3, 1)]]], np.float32) / 255
+    return cv2.cvtColor(rgb, cv2.COLOR_BGR2LAB)[0, 0]
 
 
-def test_flattening_moves_colours_to_the_theme_and_leaves_greys_alone():
-    from visual_draw.draw.cutout import _repaint
+def test_colours_take_the_nearest_swatch_of_the_larger_palette_so_pink_stays_pink():
+    theme = load_theme()
+    page = Image.new("RGB", (600, 400), (250, 249, 245))
+    d = ImageDraw.Draw(page)
+    d.regular_polygon((170, 200, 110), 9, fill=(236, 80, 154))  # pink
+    d.regular_polygon((430, 200, 110), 3, fill=(130, 96, 168))  # a muted purple
+    traced = trace(_png(page), theme.colours, swatches=list(theme.cutout.palette))
+    colours = sorted((_lab(h) for _, _, h in traced.parts), key=lambda c: -c[1])
+    pink, purple = colours[0], colours[-1]
+    assert pink[1] > 40 and pink[2] < 10  # still pink: strongly red-magenta, not orange-red
+    assert purple[2] < -15 and purple[1] > 10  # still purple, not blue
+    assert traced.shift < 8  # each area within a few units of its own colour
 
-    palette = load_theme().colours
-    pale_orange, grey = [200, 225, 250], [150, 150, 150]  # BGR
-    kept = _repaint(np.array([pale_orange, grey], np.float32), palette, 0.0)
-    flat = _repaint(np.array([pale_orange, grey], np.float32), palette, 1.0)
-    assert kept[0][0] == flat[0][0] and _lightness(flat[0][1]) == pytest.approx(_lightness(palette[flat[0][0]]), abs=3)
-    assert kept[1] == flat[1]  # a grey keeps its own lightness
+
+def test_printed_shapes_become_exact_shapes():
+    page = Image.new("RGB", (900, 400), (250, 249, 245))
+    d = ImageDraw.Draw(page)
+    d.polygon([(60, 330), (150, 80), (240, 330)], fill=(130, 96, 168))  # triangle
+    d.rectangle((300, 120, 420, 300), fill=(40, 120, 210))  # rectangle
+    d.ellipse((480, 120, 660, 300), fill=(240, 180, 30))  # circle
+    d.regular_polygon((780, 210, 95), 8, fill=(240, 110, 40))  # octagon: not taken for a circle
+    traced = trace(_png(page), load_theme().colours)
+    assert traced.kinds.get("free", 0) == 0, traced.kinds
+    sides = sorted(len(p) for p, _, _ in traced.parts)
+    assert sides[:3] == [3, 4, 8] and sides[-1] >= 24, sides  # the circle is drawn round
+
+
+def test_a_cutout_unlike_its_picture_fails_its_likeness_check(tmp_path):
+    from visual_draw.draw.pipeline import draw
+    from visual_draw.draw.spec import Cutout, SceneSpec
+
+    path = tmp_path / "shapes.png"
+    path.write_bytes(_illustration())
+    spec = SceneSpec(id="synthetic", title="Synthetic",
+                     source={"book": "Synthetic", "pdf": "x.pdf", "pdf_page": 1, "crop": (0, 0, 1, 1)},
+                     figure=Cutout(image=str(path)))
+    theme = load_theme()
+    checks = {c.name: c for c in draw(spec, "web", theme, verify=False).checks}
+    assert checks["likeness"].ok, checks["likeness"].detail
+    strict = theme.model_copy(update={"cutout": theme.cutout.model_copy(update={"max_colour_difference": 0.5})})
+    failed = {c.name: c for c in draw(spec, "web", strict, verify=False).checks}["likeness"]
+    assert not failed.ok and "apart" in failed.detail
+
+
+def test_a_matchstick_frame_is_rebuilt_with_its_inside_left_white_and_round_heads():
+    theme = load_theme()
+    page = Image.new("RGB", (600, 500), (250, 249, 245))
+    d = ImageDraw.Draw(page)
+    corners = [(300, 60), (520, 440), (80, 440)]
+    for a, b in zip(corners, corners[1:] + corners[:1], strict=True):
+        d.line([a, b], fill=(225, 175, 90), width=14)
+    for x, y in corners:
+        d.ellipse((x - 14, y - 14, x + 14, y + 14), fill=(80, 40, 35))
+    traced = trace(_png(page), theme.colours, swatches=list(theme.cutout.palette))
+    overlap, colour_difference = traced.likeness
+    assert overlap > 0.95 and colour_difference < 10  # drawn over each other, the areas rebuild the picture
+    assert traced.kinds.get("ellipse", 0) + traced.kinds.get("circle", 0) == 3  # the heads are round
+
+
+def test_printed_letters_beside_a_picture_are_not_cut_out():
+    from PIL import ImageFont
+
+    page = Image.new("RGB", (900, 500), (250, 249, 245))
+    d = ImageDraw.Draw(page)
+    d.ellipse((80, 80, 420, 420), fill=(40, 120, 210))
+    d.text((560, 220), "Nose", fill=(20, 20, 20), font=ImageFont.load_default(size=36))
+    traced = trace(_png(page), load_theme().colours)
+    assert all(max(x for x, _ in p) < 450 for p, _, _ in traced.parts)
 
 
 def test_each_object_has_its_own_silhouette():
@@ -152,7 +210,7 @@ def test_a_cutout_is_inked_and_says_so(tmp_path):
                      source={"book": "Synthetic", "pdf": "x.pdf", "pdf_page": 1, "crop": (0, 0, 1, 1)},
                      figure=Cutout(image=str(path)))
     theme = load_theme()
-    assert theme.cutout.outline and theme.cutout.flatten > 0
+    assert theme.cutout.outline and theme.cutout.palette
     for screen in ("web", "device"):
         drawn = draw(spec, screen, theme, verify=False)
         assert drawn.ok, drawn.problems
@@ -161,3 +219,22 @@ def test_a_cutout_is_inked_and_says_so(tmp_path):
                                                                                                "part_lines": 0})}),
                 verify=False)
     assert bare.look["outline"] == "none"
+
+
+def test_the_sharp_copy_is_the_tight_box_rendered_again_bigger(tmp_path):
+    from visual_draw.sharp import MAX_SCALE, sharp_picture
+
+    page = Image.new("RGB", (595, 842), (255, 255, 255))
+    ImageDraw.Draw(page).rectangle((119, 168, 178, 252), fill=(40, 120, 210))  # a small figure
+    pdf = tmp_path / "chapter.pdf"
+    page.save(pdf, "PDF", resolution=72)
+    box = (150, 150, 350, 350)  # ymin, xmin, ymax, xmax on a 0-1000 page: around the figure
+    out = sharp_picture(pdf, 1, box, tmp_path / "sharp.png")
+    with Image.open(out) as im:
+        # far bigger than the page image's crop (a 1250 px page: ~100 px); a figure this small hits the scale cap
+        assert max(im.size) >= min(1400, 0.2 * 842 * MAX_SCALE) - 2
+        rgb = np.array(im.convert("RGB")).astype(int)
+        figure = (rgb[..., 2] > 150) & (rgb[..., 0] < 100)
+        assert 0.1 < figure.mean() < 0.9  # the figure is in it, with page around it
+    assert sharp_picture(tmp_path / "missing.pdf", 1, box, tmp_path / "x.png") is None
+    assert sharp_picture(pdf, 9, box, tmp_path / "x.png") is None

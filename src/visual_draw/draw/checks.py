@@ -13,6 +13,8 @@ like production's render checks, so results compare.
 - ``shape-size``: a shape drawn on its own scale too small to make out, or one unit of a growing sequence (a square, a
   dot spacing) too small to see.
 - ``callout-target``: a cutout's callout pointing at no part of the drawing (the tracer lost the part it names).
+- ``likeness``: a cutout that does not look enough like its picture (too little of it covered, or its colours too far off):
+  the figure falls back to the textbook crop.
 ``repeatable`` (the same spec gives the same bytes) is checked by the pipeline, which draws twice.
 """
 
@@ -83,6 +85,7 @@ def check(scene: Scene, target: Target, png_without_text: bytes) -> list[Check]:
         _picture_text(scene, target),
         _shape_size(scene, target),
         _callout_target(scene),
+        Check("likeness", *(scene.likeness or (True, "not a cut-out"))),
     ]
 
 

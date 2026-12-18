@@ -97,11 +97,12 @@ def callouts_for(reply: SpecReply, crops: list[dict]) -> tuple[list[CutoutCallou
 
 def choose(
     reply: SpecReply, crops: list[dict], picture: Path, base: dict, fig_dir: Path, data_dir: Path, theme: Theme,
-    forced: Route | None = None,
+    forced: Route | None = None, sharp: Path | None = None,
 ) -> Chosen:
     """Try each route of the ladder on both screens; keep the first that passes every check, else the last tried.
     ``base`` holds the spec's id, title, caption and source; ``picture`` is the textbook's picture (the tight crop, or
-    the group's crops side by side)."""
+    the group's crops side by side); ``sharp``, the same picture rendered again from the PDF at a higher resolution,
+    which a cutout traces when there is one."""
     routes = ladder(reply.decision, forced)
     attempts: list[Attempt] = []
     kept: dict[str, tuple[Route, SceneSpec, Drawn]] = {}  # screen -> the first route that passed there
@@ -123,13 +124,14 @@ def choose(
                                         why="its parts are in more than one picture: it cannot be cut from one"))
                 continue
         elif route == "cutout":
-            check = feasible(picture.read_bytes())
+            cut = sharp or picture
+            check = feasible(cut.read_bytes())
             if not check.ok and not forced:
                 attempts.append(Attempt(route=route, ok=False, why=f"cannot be cut out: {check.reason}", seconds=took()))
                 continue
             callouts, dropped = callouts_for(reply, crops)
             note = f" ({dropped} callout{'s' if dropped != 1 else ''} fell outside the picture)" if dropped else ""
-            figure = Cutout(image=str(picture), callouts=tuple(callouts))
+            figure = Cutout(image=str(cut), callouts=tuple(callouts))
         else:
             figure = Crop(image=str(picture), has_text=reply.has_text)
         spec = SceneSpec(**base, figure=figure)
