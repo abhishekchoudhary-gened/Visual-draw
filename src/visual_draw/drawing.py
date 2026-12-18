@@ -119,7 +119,11 @@ def spec_and_draw(data_dir: Path, run_id: str, settings: Settings, update) -> No
 def _counts(counts: Counts, figures) -> Counts:
     drawn = [f for f in figures if f.selected]
     done = sum(f.ok for f in drawn)
-    return counts.model_copy(update={"done": done, "failed": len(drawn) - done})
+    status = [f.device_status for f in drawn if f.ok]
+    return counts.model_copy(update={
+        "done": done, "failed": len(drawn) - done, "device_ready": status.count("ready"),
+        "device_pages": status.count("pages"), "web_only": status.count("web only"),
+    })
 
 
 def redraw_figure(data_dir: Path, run_id: str, figure_id: str, route: Route | None, update) -> FigureResult:
@@ -170,8 +174,11 @@ def _draw_one(
     routes_s = time.perf_counter() - routed
     if chosen.spec is not None:
         (fig_dir / "spec.json").write_text(chosen.spec.model_dump_json(indent=2), encoding="utf-8")
+    if chosen.device_spec is not None and chosen.device_route != chosen.route:
+        (fig_dir / "device-spec.json").write_text(chosen.device_spec.model_dump_json(indent=2), encoding="utf-8")
     return f.model_copy(update={
-        "stage": "checks", "ok": bool(chosen.results) and all(r.ok for r in chosen.results.values()),
+        "stage": "checks", "ok": bool(chosen.results.get("web")) and chosen.results["web"].ok,
+        "device_route": chosen.device_route, "device_status": chosen.device_status if chosen.results else None,
         "kind": chosen.spec.figure.kind if chosen.spec else "", "results": chosen.results,
         "spec": chosen.spec.model_dump(mode="json") if chosen.spec else {}, "decision": reply.decision,
         "decision_why": reply.why, "route": chosen.route, "reviewer_route": forced, "attempts": chosen.attempts,

@@ -150,3 +150,39 @@ def test_a_route_that_needs_the_model_or_a_figure_that_does_not_exist_is_refused
     assert client.post(f"/api/runs/{run_id}/figures/9.9:g9/route", json={"route": "crop"}).status_code == 404
     assert client.post("/api/runs/nope/figures/1.1:g0/route", json={"route": "crop"}).status_code == 404
     assert client.post(f"/api/runs/{run_id}/figures/1.1:g0/route", json={"route": "paint"}).status_code == 422
+
+
+def _fake_screens(monkeypatch, failing: set[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Drawing replaced: (kind, screen) in ``failing`` fails a check there. Returns what was drawn, in order."""
+    tried: list[tuple[str, str]] = []
+
+    def fake_draw(spec, target, theme, verify=True):
+        tried.append((spec.figure.kind, target))
+        bad = (spec.figure.kind, target) in failing
+        return _Drawn(not bad, ["picture-text"] if bad else [])
+
+    monkeypatch.setattr(routes, "draw", fake_draw)
+    monkeypatch.setattr(routes, "save_drawn", lambda d, fig_dir, data_dir: TargetResult(ok=d.ok, problems=d.problems))
+    return tried
+
+
+def test_each_screen_takes_the_first_route_that_passes_there(tmp_path, monkeypatch):
+    tried = _fake_screens(monkeypatch, failing={("sequence", "device")})
+    chosen = _choose(tmp_path, _reply("draw"), _illustration())
+    assert chosen.route == "draw" and chosen.device_route == "cutout" and chosen.device_status == "ready"
+    assert tried == [("sequence", "web"), ("sequence", "device"), ("cutout", "device")]  # the web is not drawn again
+    assert chosen.attempts[0].why == "web: passed; device: picture-text"
+
+
+def test_a_device_with_nothing_readable_leaves_the_figure_web_only_never_failed(tmp_path, monkeypatch):
+    _fake_screens(monkeypatch, failing={("sequence", "device"), ("cutout", "device"), ("crop", "device")})
+    chosen = _choose(tmp_path, _reply("draw"), _illustration())
+    assert chosen.route == "draw" and chosen.results["web"].ok
+    assert chosen.device_status == "web only" and not chosen.results["device"].ok
+
+
+def test_a_device_picture_over_pages_is_readable_but_not_one_page():
+    assert routes.device_status(TargetResult(ok=True, pages=[{}, {}])) == "pages"
+    assert routes.device_status(TargetResult(ok=True, pages=[{}])) == "ready"
+    assert routes.device_status(TargetResult(ok=False)) == "web only"
+    assert routes.device_status(None) == "web only"

@@ -113,6 +113,6 @@ def _picture_text(scene: Scene, target: Target) -> Check:
     if px is None:
         return Check("picture-text", True, "no printed text inside a picture")
     return Check(
-        "picture-text", px >= target.min_font_px,
-        f"the picture's printed text is about {px:.1f} px once fitted, minimum {target.min_font_px:g} px",
+        "picture-text", px >= target.picture_text_px,
+        f"the picture's printed text is about {px:.1f} px once fitted, minimum {target.picture_text_px:g} px",
     )

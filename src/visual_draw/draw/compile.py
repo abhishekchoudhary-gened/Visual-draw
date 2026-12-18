@@ -5,7 +5,7 @@ kind picks its layout engine. Panels that cannot all be shown readably on a scre
 from __future__ import annotations
 
 from visual_draw.draw.cards import compile_cards
-from visual_draw.draw.crop import compile_crop
+from visual_draw.draw.crop import compile_crop, zoomed_pages
 from visual_draw.draw.cutout_layout import compile_cutout
 from visual_draw.draw.diagram import compile_diagram
 from visual_draw.draw.mindmap import compile_mind_map
@@ -75,12 +75,19 @@ def _mind_map_pages(spec: SceneSpec, target: Target, theme: Theme) -> list[Scene
 
 def compile_scenes(spec: SceneSpec, target: Target, theme: Theme) -> list[Scene]:
     """One scene, or for panels that do not fit readably, one per panel, titled with its place ("2 of 5"); a mind map
-    that does not fit, over a few pages (``_mind_map_pages``)."""
+    that does not fit, over a few pages (``_mind_map_pages``); a crop whose printed words would be too small, zoomed
+    over a few pages (``crop.zoomed_pages``)."""
     if isinstance(spec.figure, MindMap):
         try:
             return [_scene(spec.title, spec.caption, spec.figure, target, theme)]
         except DoesNotFit:
             return _mind_map_pages(spec, target, theme)
+    if isinstance(spec.figure, Crop):
+        whole = _scene(spec.title, spec.caption, spec.figure, target, theme)
+        too_small = whole.picture_text_px is not None and whole.picture_text_px < target.picture_text_px
+        if too_small and target.zoom_pages:
+            return zoomed_pages(spec.figure, spec.title, target) or [whole]  # no readable pages: it fails its check
+        return [whole]
     if not isinstance(spec.figure, Panels):
         return [_scene(spec.title, spec.caption, spec.figure, target, theme)]
     try:

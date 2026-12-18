@@ -14,6 +14,7 @@ export const FILTERS = [
   ['kept', 'Kept picture', (f) => f.kind === 'crop'],
   ['passing', 'Passing', (f) => drawn(f) && f.ok],
   ['failing', 'Failing', failing],
+  ['webonly', 'Web only', (f) => drawn(f) && f.ok && f.device_status === 'web only'],
   ['skipped', 'Not selected', (f) => f.selected === false],
 ];
 
@@ -24,9 +25,8 @@ function summary(figures) {
   const chosen = figures.filter((f) => f.selected !== false);
   const failedChecks = {};
   for (const f of chosen) {
-    for (const r of Object.values(f.results ?? {})) {
-      for (const c of r.checks) if (!c.ok) failedChecks[c.name] = (failedChecks[c.name] ?? 0) + 1;
-    }
+    // the web picture decides; a device that cannot show a figure is counted apart (web only), not as a failure
+    for (const c of f.results?.web?.checks ?? []) if (!c.ok) failedChecks[c.name] = (failedChecks[c.name] ?? 0) + 1;
   }
   const stat = (n, label, cls = '') => el('div', { class: `stat ${cls}`.trim() }, el('b', {}, String(n)), label);
   return el('div', { class: 'summary-strip' },
@@ -34,7 +34,10 @@ function summary(figures) {
     stat(chosen.filter((f) => f.kind && !['crop', 'cutout'].includes(f.kind)).length, 'redrawn'),
     stat(chosen.filter((f) => f.kind === 'cutout').length, 'cut out'),
     stat(chosen.filter((f) => f.kind === 'crop').length, 'kept picture'),
-    stat(chosen.filter((f) => drawn(f) && f.ok).length, 'pass on both screens', 'good'),
+    stat(chosen.filter((f) => drawn(f) && f.ok).length, 'ready for the portal', 'good'),
+    stat(chosen.filter((f) => drawn(f) && f.ok && f.device_status === 'ready').length, 'on the device'),
+    stat(chosen.filter((f) => drawn(f) && f.ok && f.device_status === 'pages').length, 'device, over pages'),
+    stat(chosen.filter((f) => drawn(f) && f.ok && f.device_status === 'web only').length, 'web only'),
     stat(chosen.filter(failing).length, 'failing', chosen.some(failing) ? 'bad' : ''),
     Object.keys(failedChecks).length
       ? el('div', { class: 'stat wide' }, 'failed checks: ',
@@ -136,6 +139,16 @@ function productionStrip(report) {
     report.only_ours.length ? stat(report.only_ours.length, 'only here') : '');
 }
 
+// What the device shows: its own route may be further down the ladder than the web's.
+function deviceChip(f) {
+  const pages = f.results?.device?.pages?.length ?? 1;
+  const route = f.device_route && f.device_route !== f.route ? ` (${f.device_route})` : '';
+  const text = { ready: `device ✓${route}`, pages: `device: ${pages} pages${route}`,
+    'web only': 'device: web only (nothing readable fits the small screen)' }[f.device_status];
+  if (!text) return '';
+  return el('span', { class: `verdict ${f.device_status === 'web only' ? 'warn' : 'ok'}` }, text);
+}
+
 function figureRow(f) {
   const ok = drawn(f) && f.ok;
   const crops = f.crops.length ? f.crops : f.textbook ? [f.textbook] : [];
@@ -156,8 +169,9 @@ function figureRow(f) {
     el('h3', {}, f.title,
       f.role ? el('span', { class: `role ${f.role}`, title: f.reason ?? '' }, f.role) : '',
       f.kind ? el('span', { class: 'kind' }, f.kind) : '',
-      drawn(f) ? el('span', { class: `verdict ${ok ? 'ok' : 'bad'}` }, ok ? '✓ passes on both screens' : '✗ fails a check')
-        : f.selected === false ? el('span', { class: 'verdict' }, 'not redrawn') : ''),
+      drawn(f) ? el('span', { class: `verdict ${ok ? 'ok' : 'bad'}` }, ok ? '✓ ready for the portal' : '✗ web picture fails a check')
+        : f.selected === false ? el('span', { class: 'verdict' }, 'not redrawn') : '',
+      ok ? deviceChip(f) : ''),
     el('div', { class: 'source' }, f.source),
     figureFlow(f),
     f.reason ? el('div', { class: 'reason' }, `Why ${f.role}: ${f.reason}`) : '',

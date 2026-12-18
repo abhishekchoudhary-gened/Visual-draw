@@ -74,10 +74,21 @@ class Target(_Frozen):
     """The smallest a shape drawn on its own scale may be (its longer side): a polygon, a complete graph."""
     min_unit_px: float = Field(gt=0)
     """The smallest one unit of a growing sequence may be: one small square, one dot spacing."""
+    min_picture_text_px: float | None = Field(default=None, gt=0)
+    """The smallest a textbook crop's own printed words may be once fitted; None: ``min_font_px``. On the web (the
+    portal) about three-quarters of their printed size: the size is an estimate that assumes small print, and a reader
+    there can enlarge the picture. The device has neither, so it keeps its minimum font."""
+    zoom_pages: bool = False
+    """A crop whose printed words would be too small is shown zoomed over a few pages (``crop.zoomed_pages``), rather
+    than fail: for a small screen. The web shows every figure as one picture (the portal's)."""
     align: int = 1
     """The image's sides are whole multiples of this (the device's hardware JPEG decoder needs 16 px blocks)."""
     jpeg_quality: int | None = None
     crayon: Crayon
+
+    @property
+    def picture_text_px(self) -> float:
+        return self.min_picture_text_px or self.min_font_px
 
     @model_validator(mode="after")
     def _consistent(self) -> Target:

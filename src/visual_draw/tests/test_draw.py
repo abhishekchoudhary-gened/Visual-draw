@@ -186,3 +186,27 @@ def test_a_growing_sequence_is_judged_by_its_unit_and_a_shape_by_its_size():
     spec = SceneSpec.model_validate(_spec(squares.model_dump()))
     detail = next(c.detail for c in draw(spec, "device", theme).checks if c.name == "shape-size")
     assert detail.startswith("smallest unit")
+
+
+def test_a_crop_whose_words_would_be_too_small_is_zoomed_over_readable_pages(tmp_path):
+    from PIL import Image, ImageDraw
+
+    from visual_draw.draw.crop import MAX_PAGES, PRINTED_TEXT_PX
+    from visual_draw.draw.pipeline import draw
+    from visual_draw.draw.spec import SceneSpec
+
+    page = Image.new("RGB", (900, 300), "white")
+    d = ImageDraw.Draw(page)
+    d.rectangle((5, 5, 895, 295), outline="black", width=3)
+    for row in range(5):
+        d.text((20, 20 + row * 55), "SYNTHETIC printed words " * 4, fill="black")
+    path = tmp_path / "box.png"
+    page.save(path)
+    spec = SceneSpec(id="synthetic", title="Synthetic", figure={"kind": "crop", "image": str(path), "has_text": True},
+                     source={"book": "Synthetic", "pdf": "x.pdf", "pdf_page": 1, "crop": (0, 0, 1, 1)})
+    theme = load_theme()
+    device = draw(spec, "device", theme, verify=False)
+    assert device.ok and 1 < len(device.pages) <= MAX_PAGES, device.problems
+    assert "zoomed" in device.engine
+    assert PRINTED_TEXT_PX * float(device.engine.rsplit("×", 1)[1]) >= theme.targets["device"].min_font_px
+    assert len(draw(spec, "web", theme, verify=False).pages) == 1  # the web has room for it at a readable size

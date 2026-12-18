@@ -1,5 +1,5 @@
 {
-  "version": "theme-6",
+  "version": "theme-7",
   "seed": 7,
   "font": {
     "family": "Kalam",
@@ -47,7 +47,8 @@
       },
       "min_font_px": 28,
       "min_shape_px": 80,
-      "min_unit_px": 30
+      "min_unit_px": 30,
+      "min_picture_text_px": 14
     },
     "device": {
       "width": 320,
@@ -76,7 +77,8 @@
       },
       "min_font_px": 10,
       "min_shape_px": 28,
-      "min_unit_px": 10
+      "min_unit_px": 10,
+      "zoom_pages": true
     }
   },
   "cutout": {

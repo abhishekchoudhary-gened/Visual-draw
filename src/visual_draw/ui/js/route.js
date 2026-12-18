@@ -32,6 +32,7 @@ export function routePanel(f, runId, onChanged) {
     el('div', { class: 'route-line' },
       el('span', {}, 'Model chose ', el('b', {}, f.decision)),
       f.route ? el('span', {}, ' → used ', el('b', {}, f.route)) : '',
+      f.device_route && f.device_route !== f.route ? el('span', {}, ' · device used ', el('b', {}, f.device_route)) : '',
       f.reviewer_route ? el('span', { class: 'chip on', title: 'A reviewer chose this route' }, 'reviewer') : '',
       fellBack ? el('span', { class: 'chip', title: 'The chosen route failed a check' }, 'fell back') : '',
       el('label', { class: 'route-pick' }, 'Route: ', select), status),

@@ -19,8 +19,14 @@ class Counts(BaseModel):
     selected: int = 0
     """Figures chosen for redrawing."""
     done: int = 0
-    """Selected figures drawn with every check passing, on every screen."""
+    """Selected figures with a web picture that passes every check (what the portal shows)."""
     failed: int = 0
+    device_ready: int = 0
+    """Of those, figures whose device picture passes as one page."""
+    device_pages: int = 0
+    """Figures whose device picture is readable over a few pages."""
+    web_only: int = 0
+    """Figures with no readable device picture: the device skips them."""
 
 
 class CheckResult(BaseModel):
@@ -86,7 +92,11 @@ class FigureResult(BaseModel):
     reviewer_route: str | None = None
     """The route a reviewer chose for it, which replaces the model's choice and its fallbacks."""
     attempts: list[Attempt] = Field(default_factory=list)
-    """Every route tried, in order, and how each fared."""
+    """Every route tried, in order, and how each fared on the screens still looking for a picture."""
+    device_route: str | None = None
+    """The device picture's route: the web's, or one further down the ladder."""
+    device_status: str | None = None
+    """``ready`` (one page), ``pages`` (readable over a few) or ``web only`` (the device skips the figure)."""
     decision_why: str | None = None
     """The model's one-sentence reason, or why there is no answer."""
     spec: dict = Field(default_factory=dict)
